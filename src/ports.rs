@@ -167,15 +167,13 @@ fn join(ports: &mut Vec<Listener>, procs: &HashMap<Pid, ProcInfo>) {
 
 /// Folds sorted listeners of one port and pid into one, public if any of
 /// them is: a server bound to both 127.0.0.1 and 0.0.0.0 shows once.
-fn merge(listeners: Vec<Listener>) -> Vec<Listener> {
-    let mut merged: Vec<Listener> = Vec::with_capacity(listeners.len());
-    for l in listeners {
-        match merged.last_mut() {
-            Some(last) if (last.port, last.pid()) == (l.port, l.pid()) => last.public |= l.public,
-            _ => merged.push(l),
-        }
-    }
-    merged
+fn merge(mut listeners: Vec<Listener>) -> Vec<Listener> {
+    listeners.dedup_by(|l, last| {
+        let same = (last.port, last.pid()) == (l.port, l.pid());
+        last.public |= same && l.public;
+        same
+    });
+    listeners
 }
 
 /// Anything but 127.0.0.0/8 and ::1, IPv4-mapped loopback included.
