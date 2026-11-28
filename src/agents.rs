@@ -461,9 +461,7 @@ fn project(cwd: Option<&Path>, home: Option<&Path>) -> String {
     if home == Some(cwd) {
         return "~".into();
     }
-    cwd.file_name()
-        .map_or_else(|| cwd.to_string_lossy(), |n| n.to_string_lossy())
-        .into_owned()
+    basename(cwd.as_os_str()).to_string_lossy().into_owned()
 }
 
 pub struct Orphan {
