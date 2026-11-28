@@ -897,6 +897,11 @@ mod tests {
         Some(Path::new("/home/u"))
     }
 
+    /// Agents in `procs` with no extra kinds and no session files.
+    fn scan_all(procs: &HashMap<Pid, ProcInfo>) -> Vec<Agent> {
+        scan(procs, home(), &[], None, &MemHost::default())
+    }
+
     fn pids(orphans: &[Orphan]) -> Vec<u32> {
         orphans.iter().map(|o| o.pid.as_u32()).collect()
     }
@@ -967,7 +972,7 @@ mod tests {
             proc(11, 10, 101, "bash"),
             proc(12, 11, 102, "codex"),
         ]);
-        let agents = scan(&procs, home(), &[], None, &MemHost::default());
+        let agents = scan_all(&procs);
         assert_eq!(agents.len(), 1);
         assert_eq!(agents[0].kind, "claude");
         let tree: Vec<(u32, usize)> = agents[0]
@@ -990,7 +995,7 @@ mod tests {
             proc(600, 500, 600, "bash"),
             proc(700, 600, 700, "vite"),
         ]);
-        let agents = scan(&procs, home(), &[], None, &MemHost::default());
+        let agents = scan_all(&procs);
         let tree: Vec<u32> = agents[0].procs.iter().map(|p| p.pid.as_u32()).collect();
         assert_eq!(tree, [100, 200, 300]);
         assert_eq!(pids(&env_orphans(&procs, &[700], 400)), [700]);
@@ -1003,7 +1008,7 @@ mod tests {
             (pid, info)
         };
         let roots = |procs: HashMap<Pid, ProcInfo>| -> Vec<u32> {
-            scan(&procs, home(), &[], None, &MemHost::default())
+            scan_all(&procs)
                 .iter()
                 .map(|a| a.root().pid.as_u32())
                 .collect()
@@ -1028,10 +1033,7 @@ mod tests {
             in_dir(proc(20, 1, 200, "claude"), "/home/u/code/b"),
             proc(30, 1, 300, "codex"),
         ]);
-        let projects: Vec<String> = scan(&procs, home(), &[], None, &MemHost::default())
-            .into_iter()
-            .map(|a| a.project)
-            .collect();
+        let projects: Vec<String> = scan_all(&procs).into_iter().map(|a| a.project).collect();
         assert_eq!(projects, ["a", "b", "?"]);
     }
 
@@ -1039,20 +1041,10 @@ mod tests {
     fn child_left_behind_is_orphan() {
         let mut tracker = OrphanTracker::default();
         let procs = HashMap::from([proc(10, 1, 100, "claude"), proc(11, 10, 101, "vite")]);
-        assert!(
-            tracker
-                .update(
-                    &procs,
-                    &scan(&procs, home(), &[], None, &MemHost::default())
-                )
-                .is_empty()
-        );
+        assert!(tracker.update(&procs, &scan_all(&procs)).is_empty());
 
         let procs = HashMap::from([proc(11, 1, 101, "vite")]);
-        let orphans = tracker.update(
-            &procs,
-            &scan(&procs, home(), &[], None, &MemHost::default()),
-        );
+        let orphans = tracker.update(&procs, &scan_all(&procs));
         assert_eq!(pids(&orphans), [11]);
         assert_eq!(orphans[0].from.to_string(), "claude/?");
     }
@@ -1064,16 +1056,10 @@ mod tests {
             in_dir(proc(10, 1, 100, "claude"), "/home/u/code/a"),
             proc(11, 10, 101, "vite"),
         ]);
-        tracker.update(
-            &procs,
-            &scan(&procs, home(), &[], None, &MemHost::default()),
-        );
+        tracker.update(&procs, &scan_all(&procs));
 
         let procs = HashMap::from([proc(11, 1, 101, "vite")]);
-        let orphans = tracker.update(
-            &procs,
-            &scan(&procs, home(), &[], None, &MemHost::default()),
-        );
+        let orphans = tracker.update(&procs, &scan_all(&procs));
         assert_eq!(orphans[0].from.to_string(), "claude/a");
     }
 
@@ -1081,20 +1067,10 @@ mod tests {
     fn reused_pid_is_not_orphan() {
         let mut tracker = OrphanTracker::default();
         let procs = HashMap::from([proc(10, 1, 100, "claude"), proc(11, 10, 101, "vite")]);
-        tracker.update(
-            &procs,
-            &scan(&procs, home(), &[], None, &MemHost::default()),
-        );
+        tracker.update(&procs, &scan_all(&procs));
 
         let procs = HashMap::from([proc(11, 1, 500, "vite")]);
-        assert!(
-            tracker
-                .update(
-                    &procs,
-                    &scan(&procs, home(), &[], None, &MemHost::default())
-                )
-                .is_empty()
-        );
+        assert!(tracker.update(&procs, &scan_all(&procs)).is_empty());
     }
 
     // b4a0036
@@ -1106,13 +1082,10 @@ mod tests {
             proc(11, 10, 101, "bash"),
             proc(12, 11, 102, "codex"),
         ]);
-        tracker.update(
-            &procs,
-            &scan(&procs, home(), &[], None, &MemHost::default()),
-        );
+        tracker.update(&procs, &scan_all(&procs));
 
         let procs = HashMap::from([proc(11, 1, 101, "bash"), proc(12, 11, 102, "codex")]);
-        let agents = scan(&procs, home(), &[], None, &MemHost::default());
+        let agents = scan_all(&procs);
         assert_eq!(agents[0].root().pid.as_u32(), 12);
         assert_eq!(pids(&tracker.update(&procs, &agents)), [11]);
     }
@@ -1272,13 +1245,10 @@ mod tests {
             proc(11, 10, 101, "vite"),
             proc(12, 10, 102, "tail"),
         ]);
-        tracker.update(
-            &procs,
-            &scan(&procs, home(), &[], None, &MemHost::default()),
-        );
+        tracker.update(&procs, &scan_all(&procs));
         let mut procs = procs;
         procs.extend([proc(12, 1, 102, "tail")]);
-        let agents = scan(&procs, home(), &[], None, &MemHost::default());
+        let agents = scan_all(&procs);
         let orphans = tracker.update(&procs, &agents);
 
         let owner = |pid, start| owner(&agents, &orphans, Pid::from_u32(pid), start);
@@ -1296,13 +1266,7 @@ mod tests {
     fn session(pid: u32, start: u64, cores: f32) -> Vec<Agent> {
         let (pid, mut info) = proc(pid, 1, start, "claude");
         info.cpu = cores * 100.0;
-        scan(
-            &HashMap::from([(pid, info)]),
-            home(),
-            &[],
-            None,
-            &MemHost::default(),
-        )
+        scan_all(&HashMap::from([(pid, info)]))
     }
 
     const WINDOW: usize = 5;
@@ -1384,7 +1348,7 @@ mod tests {
         let procs = std::iter::once((pid, root))
             .chain(kids.iter().map(|&k| proc(k, 10, 100, "sh")))
             .collect();
-        let mut agents = scan(&procs, home(), &[], None, &MemHost::default());
+        let mut agents = scan_all(&procs);
         let mut host = MemHost::default();
         for &(pid, t) in ticks {
             host.cpu(pid, t);
@@ -1632,7 +1596,7 @@ mod tests {
     fn rank_follows_start_time_not_pid() {
         let mut procs = hum_trio();
         procs.get_mut(&Pid::from_u32(10)).unwrap().start = 400;
-        let agents = scan(&procs, home(), &[], None, &MemHost::default());
+        let agents = scan_all(&procs);
         assert_eq!(
             labels(&agents),
             ["claude/hum·3", "claude/hum·1", "claude/hum·2"]
@@ -1749,10 +1713,7 @@ mod tests {
 
         procs.remove(&Pid::from_u32(20));
         procs.extend([proc(21, 1, 201, "vite")]);
-        let orphans = tracker.update(
-            &procs,
-            &scan(&procs, home(), &[], None, &MemHost::default()),
-        );
+        let orphans = tracker.update(&procs, &scan_all(&procs));
         assert_eq!(orphans[0].from.to_string(), "claude/hum·exec");
     }
 
