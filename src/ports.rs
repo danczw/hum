@@ -193,16 +193,14 @@ struct TcpSocket {
 /// Parses a socket row, e.g. `0: 0100007F:1F40 00000000:0000 0A ... 4296 ...`.
 /// Returns None for the header and malformed rows.
 fn parse_line(line: &str) -> Option<TcpSocket> {
-    let fields: Vec<&str> = line.split_whitespace().collect();
-    if fields.len() < 10 {
-        return None;
-    }
-    let (addr, port) = fields[1].split_once(':')?;
+    // nth counts from the last field read: columns 1, 3 and 9
+    let mut fields = line.split_whitespace();
+    let (addr, port) = fields.nth(1)?.split_once(':')?;
     Some(TcpSocket {
         addr: parse_addr(addr)?,
         port: u16::from_str_radix(port, 16).ok()?,
-        state: u8::from_str_radix(fields[3], 16).ok()?,
-        inode: fields[9].parse().ok()?,
+        state: u8::from_str_radix(fields.nth(1)?, 16).ok()?,
+        inode: fields.nth(5)?.parse().ok()?,
     })
 }
 
