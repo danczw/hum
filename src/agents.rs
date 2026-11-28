@@ -904,9 +904,9 @@ mod tests {
     use crate::claude::fixture;
     use crate::host::{MemHost, Stat};
 
-    fn kind(cmd: &str) -> Option<&'static str> {
+    fn kind(cmd: &str, extra: &[&'static str]) -> Option<&'static str> {
         let cmd: Vec<OsString> = cmd.split(' ').map(OsString::from).collect();
-        agent_kind(OsStr::new(""), &cmd, &[])
+        agent_kind(OsStr::new(""), &cmd, extra)
     }
 
     fn in_dir((pid, mut info): (Pid, ProcInfo), cwd: &str) -> (Pid, ProcInfo) {
@@ -929,26 +929,25 @@ mod tests {
 
     #[test]
     fn direct_binary() {
-        assert_eq!(kind("/home/u/.local/bin/claude --resume"), Some("claude"));
-        assert_eq!(kind("bash"), None);
+        assert_eq!(
+            kind("/home/u/.local/bin/claude --resume", &[]),
+            Some("claude")
+        );
+        assert_eq!(kind("bash", &[]), None);
     }
 
     #[test]
     fn script_under_runtime() {
-        assert_eq!(kind("node /usr/bin/codex"), Some("codex"));
-        assert_eq!(kind("bun run opencode"), Some("opencode"));
-        assert_eq!(kind("python script.py"), None);
+        assert_eq!(kind("node /usr/bin/codex", &[]), Some("codex"));
+        assert_eq!(kind("bun run opencode", &[]), Some("opencode"));
+        assert_eq!(kind("python script.py", &[]), None);
     }
 
     #[test]
     fn extra_agent_as_binary_and_script() {
-        let extra_kind = |cmd: &str| {
-            let cmd: Vec<OsString> = cmd.split(' ').map(OsString::from).collect();
-            agent_kind(OsStr::new(""), &cmd, &["goose"])
-        };
-        assert_eq!(extra_kind("goose"), Some("goose"));
-        assert_eq!(extra_kind("node /x/goose"), Some("goose"));
-        assert_eq!(kind("goose"), None);
+        assert_eq!(kind("goose", &["goose"]), Some("goose"));
+        assert_eq!(kind("node /x/goose", &["goose"]), Some("goose"));
+        assert_eq!(kind("goose", &[]), None);
     }
 
     #[test]
@@ -966,9 +965,12 @@ mod tests {
     // aaf6466
     #[test]
     fn versioned_runtime_and_flags() {
-        assert_eq!(kind("python3.12 -m aider"), Some("aider"));
-        assert_eq!(kind("node --no-warnings /usr/bin/gemini"), Some("gemini"));
-        assert_eq!(kind("python3.12 -X dev -m aider"), Some("aider"));
+        assert_eq!(kind("python3.12 -m aider", &[]), Some("aider"));
+        assert_eq!(
+            kind("node --no-warnings /usr/bin/gemini", &[]),
+            Some("gemini")
+        );
+        assert_eq!(kind("python3.12 -X dev -m aider", &[]), Some("aider"));
     }
 
     // 89a7f15
@@ -982,8 +984,8 @@ mod tests {
     // 81e6388
     #[test]
     fn agent_name_in_script_arguments() {
-        assert_eq!(kind("python -m pytest tests/gemini"), None);
-        assert_eq!(kind("node server.js --model claude"), None);
+        assert_eq!(kind("python -m pytest tests/gemini", &[]), None);
+        assert_eq!(kind("node server.js --model claude", &[]), None);
     }
 
     #[test]
