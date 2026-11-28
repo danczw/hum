@@ -827,6 +827,7 @@ impl<H: Host> Sessions<H> {
         if let Some(copilot) = &mut self.copilot {
             copilot.update(&mut agents, now, &self.host);
         }
+        // after TreeCpu: busy averages its cpu
         self.busy.update(&mut agents);
         let orphans = merge(
             self.tracker.update(procs, &agents),
@@ -1803,6 +1804,29 @@ mod tests {
         let agents = tick(&mut sessions, &procs, 3, 701);
         assert_eq!(agents[0].reported, None);
         assert!(agents[0].subagents.is_empty());
+    }
+
+    // #75
+    #[test]
+    fn busy_averages_tree_cpu_not_sysinfo() {
+        let mut sessions = Sessions::new(
+            home().map(Path::to_path_buf),
+            None,
+            None,
+            Vec::new(),
+            Duration::from_secs(1),
+            MemHost::default(),
+        );
+        // sysinfo sees no cpu, the tree runs 1 core
+        let procs = HashMap::from([proc(10, 1, 100, "claude")]);
+        let mut agents = Vec::new();
+        for secs in 0..6 {
+            sessions.host.cpu(10, 100 * secs);
+            agents = sessions.observe(&procs, after(secs), fixture::now()).0;
+        }
+        assert_eq!(agents[0].reported, None);
+        assert!(agents[0].subagents.is_empty());
+        assert!(agents[0].busy());
     }
 
     #[test]
