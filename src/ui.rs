@@ -994,11 +994,10 @@ fn ratio((used, total): (u64, u64)) -> f64 {
 /// so a 400M swapfile reads `0.4`, not `0`.
 fn usage_label((used, total): (u64, u64)) -> String {
     const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
-    let total = format!("{:.1}", total as f64 / GIB);
-    let total = total.strip_suffix(".0").unwrap_or(&total);
-    let label = |used: f64| format!("{used:.1}/{total}");
-    let width = label(total.parse().unwrap_or(0.0)).len();
-    format!("{:>width$}", label(used as f64 / GIB))
+    let full = format!("{:.1}", total as f64 / GIB);
+    let total = full.strip_suffix(".0").unwrap_or(&full);
+    let width = full.len() + 1 + total.len();
+    format!("{:>width$}", format!("{:.1}/{total}", used as f64 / GIB))
 }
 
 /// A bar `width` cells wide in eighths of a cell: each braille cell fills its
