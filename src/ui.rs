@@ -551,11 +551,11 @@ fn orphans_section(orphans: &[Orphan], width: u16, theme: &Theme) -> Section {
             let from = o.from.fit(from_max);
             Row::new(columns(
                 [
-                    num(o.pid.to_string()),
-                    Cell::from(cut(&o.name, ORPHAN_NAME)),
+                    num(o.proc.pid.to_string()),
+                    Cell::from(cut(&o.proc.name, ORPHAN_NAME)),
                     Cell::from(from).style(Style::reset()),
-                    num(fmt_cpu(o.cpu)),
-                    num(fmt_bytes(o.mem)),
+                    num(fmt_cpu(o.proc.cpu)),
+                    num(fmt_bytes(o.proc.mem)),
                 ],
                 cpu,
             ))
@@ -1235,12 +1235,13 @@ mod tests {
             gauges: gauges(cores),
             agents,
             orphans: vec![Orphan {
-                pid: Pid::from_u32(9120),
-                name: "node".into(),
+                proc: agents::Proc {
+                    name: "node".into(),
+                    start: 0,
+                    mem: 48 << 20,
+                    ..agents::fixture::tree_proc(9120, 0)
+                },
                 from: claude("hum", None),
-                start: 0,
-                cpu: 0.0,
-                mem: 48 << 20,
             }],
             ports: vec![
                 Listener {
