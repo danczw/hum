@@ -8,7 +8,7 @@ use std::time::{Duration, SystemTime};
 
 use crate::agents::{Agent, ProcKey, SUBAGENT_QUIET, Subagent};
 use crate::host::Host;
-use crate::json::{top_level_raw, top_level_str};
+use crate::json::{Field, top_level, top_level_str};
 
 /// The session logs of running copilot agents, kept across ticks so each
 /// tick reads only the lines appended since.
@@ -120,7 +120,9 @@ impl Log {
         let now = timestamp(line).unwrap_or(now);
         match top_level_str(line, "type").as_deref() {
             Some("subagent.started") if now >= self.since => {
-                let data = top_level_raw(line, "data").unwrap_or_default();
+                let Some(Field::Raw(data)) = top_level(line, "data") else {
+                    return;
+                };
                 let named = |key| top_level_str(&data, key).filter(|n| !n.is_empty());
                 if let Some(kind) = named("agentDisplayName").or_else(|| named("agentName")) {
                     self.running.retain(|(s, _)| s.id != id);
