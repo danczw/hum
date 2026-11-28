@@ -7,9 +7,9 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use crate::agents::{Agent, ProcKey};
-use crate::claude::{SUBAGENT_QUIET, Subagent, top_level_raw, top_level_str};
+use crate::agents::{Agent, ProcKey, SUBAGENT_QUIET, Subagent};
 use crate::host::Host;
+use crate::json::{top_level_raw, top_level_str};
 
 /// `$COPILOT_HOME`, else `~/.copilot`.
 pub fn home(copilot_home: Option<OsString>, home: Option<&Path>) -> Option<PathBuf> {

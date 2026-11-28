@@ -1,8 +1,7 @@
 use std::collections::HashSet;
 
 use super::Key;
-use crate::agents::{Agent, Proc, ProcKey};
-use crate::claude::Subagent;
+use crate::agents::{Agent, Proc, ProcKey, Subagent};
 
 /// The agents section as rows: each agent, and below an open one its
 /// subagents and processes. Only open roots are kept, so a new session

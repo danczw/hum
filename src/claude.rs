@@ -1,16 +1,12 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 use sysinfo::Pid;
 
+use crate::agents::{SUBAGENT_QUIET, Subagent};
 use crate::host::Host;
-
-/// How long a subagent may go without writing before it counts as stopped,
-/// see [`running_subagents`] and [`crate::copilot`]. A minute past Claude
-/// Code's longest Bash timeout, 10 minutes, so a subagent waiting on one
-/// command stays listed.
-pub const SUBAGENT_QUIET: Duration = Duration::from_secs(660);
+use crate::json::{Field, top_level, top_level_str};
 
 /// Claude Code's file for a running session. Its format is internal and
 /// may change, so every field is optional.
@@ -63,16 +59,6 @@ impl SessionFile {
             },
         }
     }
-}
-
-/// A subagent an agent runs inside its own process, so it has no pid.
-#[derive(Clone)]
-pub struct Subagent {
-    /// The `<id>` in `agent-<id>.meta.json`, or Copilot's `agentId`.
-    pub id: String,
-    /// The meta file's `name`, else its `agentType`, e.g. `Explore`; for
-    /// Copilot its `agentDisplayName`.
-    pub kind: String,
 }
 
 /// Where [`read_session`] looks, from `$CLAUDE_CONFIG_DIR` and `$HOME`.
@@ -197,120 +183,12 @@ fn subagent(meta: &str) -> Option<String> {
     named("name").or_else(|| named("agentType"))
 }
 
-/// The string value of `key` in a JSON object's top level, skipping nested
-/// objects and arrays. None when the key is missing, not a string, or the
-/// JSON does not parse up to it.
-pub fn top_level_str(json: &str, key: &str) -> Option<String> {
-    match top_level(json, key)? {
-        Field::Str(v) => Some(v),
-        Field::Raw(_) => None,
-    }
-}
-
-/// The raw text of a non-string top-level value, e.g. a nested object to
-/// read with [`top_level_str`] in turn.
-pub fn top_level_raw(json: &str, key: &str) -> Option<String> {
-    match top_level(json, key)? {
-        Field::Raw(v) => Some(v),
-        Field::Str(_) => None,
-    }
-}
-
-/// A top-level JSON value: a string unescaped, anything else as raw text.
-enum Field {
-    Str(String),
-    Raw(String),
-}
-
-/// The value of `key` in a JSON object's top level, see [`top_level_str`].
-fn top_level(json: &str, key: &str) -> Option<Field> {
-    let mut chars = json.chars().peekable();
-    let skip_ws = |chars: &mut Chars| while chars.next_if(|c| c.is_whitespace()).is_some() {};
-    skip_ws(&mut chars);
-    chars.next_if_eq(&'{')?;
-    loop {
-        skip_ws(&mut chars);
-        let k = json_string(&mut chars)?;
-        skip_ws(&mut chars);
-        chars.next_if_eq(&':')?;
-        skip_ws(&mut chars);
-        let value = if chars.peek() == Some(&'"') {
-            Field::Str(json_string(&mut chars)?)
-        } else {
-            Field::Raw(skip_json_value(&mut chars)?)
-        };
-        if k == key {
-            return Some(value);
-        }
-        skip_ws(&mut chars);
-        chars.next_if_eq(&',')?;
-    }
-}
-
-type Chars<'a> = std::iter::Peekable<std::str::Chars<'a>>;
-
-/// Reads a JSON string, quotes included, and returns it unescaped.
-fn json_string(chars: &mut Chars) -> Option<String> {
-    chars.next_if_eq(&'"')?;
-    let mut out = String::new();
-    loop {
-        match chars.next()? {
-            '"' => return Some(out),
-            '\\' => out.push(match chars.next()? {
-                'n' => '\n',
-                't' => '\t',
-                'r' => '\r',
-                'b' => '\u{8}',
-                'f' => '\u{c}',
-                'u' => {
-                    let hex: String = chars.by_ref().take(4).collect();
-                    char::from_u32(u32::from_str_radix(&hex, 16).ok()?).unwrap_or('\u{fffd}')
-                }
-                c => c,
-            }),
-            c => out.push(c),
-        }
-    }
-}
-
-/// Skips a non-string JSON value, nested objects and arrays included, up to
-/// the `,` or `}` after it. Returns the text skipped, e.g. `12` for a number.
-fn skip_json_value(chars: &mut Chars) -> Option<String> {
-    let mut depth = 0usize;
-    let mut raw = String::new();
-    loop {
-        match *chars.peek()? {
-            // copied escaped, so the raw text parses again
-            '"' => {
-                raw.push(chars.next()?);
-                loop {
-                    let c = chars.next()?;
-                    raw.push(c);
-                    match c {
-                        '"' => break,
-                        '\\' => raw.push(chars.next()?),
-                        _ => {}
-                    }
-                }
-            }
-            ',' | '}' | ']' if depth == 0 => return Some(raw),
-            c => {
-                match c {
-                    '{' | '[' => depth += 1,
-                    '}' | ']' => depth -= 1,
-                    _ => {}
-                }
-                raw.push(c);
-                chars.next();
-            }
-        }
-    }
-}
-
 /// Claude config dirs in memory for tests in other modules, so they need no
 /// JSON of their own.
 #[cfg(test)]
 pub mod fixture {
+    use std::time::Duration;
+
     use super::*;
     use crate::host::MemHost;
 
@@ -489,26 +367,6 @@ mod tests {
             Some(PathBuf::from("/home/u/.claude"))
         );
         assert_eq!(config(Some("/c".into()), home), Some(PathBuf::from("/c")));
-    }
-
-    #[test]
-    fn nested_names_are_not_top_level() {
-        let json = r#"{"formerNames":[{"name":"old","nameSource":"user"}],"meta":{"cwd":"/x"},
-            "cwd":"/home/u/code/hum","nameSource":"user","name":"new \"one\"\\ é"}"#;
-        assert_eq!(
-            top_level_str(json, "name").as_deref(),
-            Some("new \"one\"\\ é")
-        );
-        assert_eq!(top_level_str(json, "cwd").as_deref(), Some(HUM));
-        let meta = top_level_raw(json, "meta").unwrap();
-        assert_eq!(top_level_str(&meta, "cwd").as_deref(), Some("/x"));
-        let raw = top_level_raw(r#"{"data":{"a":"q\"}"}}"#, "data");
-        assert_eq!(raw.as_deref(), Some(r#"{"a":"q\"}"}"#));
-        let only_former =
-            r#"{"cwd":"/home/u/code/hum","formerNames":[{"name":"old","nameSource":"user"}]}"#;
-        assert_eq!(top_level_str(only_former, "name"), None);
-        assert_eq!(top_level_str(r#"{"name":3}"#, "name"), None);
-        assert_eq!(top_level_str("", "name"), None);
     }
 
     #[test]

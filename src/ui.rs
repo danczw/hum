@@ -1061,8 +1061,7 @@ mod tests {
     use ratatui::style::{Color, Modifier};
     use sysinfo::Pid;
 
-    use crate::agents::{self, BusyTracker, ProcInfo};
-    use crate::claude::Subagent;
+    use crate::agents::{self, BusyTracker, ProcInfo, Subagent};
     use crate::host::MemHost;
     use crate::label::Label;
     use crate::nav::Intent;
