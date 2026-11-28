@@ -62,7 +62,7 @@ pub enum Outcome {
     Quit,
 }
 
-/// The room one frame gives each part, from [`crate::ui::Plan::lines`].
+/// The room one frame gives each part, from [`crate::ui::render`].
 #[derive(Debug, Default)]
 pub struct Lines {
     /// Data lines per section, indexed by [`AGENTS`], [`ORPHANS`] and
@@ -359,7 +359,7 @@ mod tests {
         }
     }
 
-    /// One frame of `snapshot` as `render` runs it, with `lines` for layout.
+    /// One frame of `snapshot` as `ui::render` runs it, with `lines` for layout.
     fn frame(nav: &mut Nav, snapshot: &Snapshot, lines: &Lines) -> [Window; SECTIONS] {
         nav.sync(&nav.lists(snapshot));
         nav.frame(lines)

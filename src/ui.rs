@@ -121,7 +121,7 @@ struct Section {
 
 /// Where one frame puts each part, worked out before drawing so [`Nav`]
 /// can fit its cursors to the lines each section gets.
-pub struct Plan {
+struct Plan {
     gauges: Rect,
     /// Below [`MIN_WIDTH`] x [`MIN_HEIGHT`], the line for a hint instead.
     body: Result<Body, Rect>,
@@ -190,7 +190,7 @@ impl Plan {
     }
 }
 
-pub fn plan(area: Rect, snapshot: &Snapshot, lists: &Lists, nav: &Nav) -> Plan {
+fn plan(area: Rect, snapshot: &Snapshot, lists: &Lists, nav: &Nav) -> Plan {
     if area.width < MIN_WIDTH || area.height < MIN_HEIGHT {
         let [gauges, hint] = Layout::vertical([Constraint::Length(1); 2]).areas(area);
         return Plan {
@@ -253,8 +253,18 @@ pub fn plan(area: Rect, snapshot: &Snapshot, lists: &Lists, nav: &Nav) -> Plan {
     }
 }
 
+/// Finds the cursors' rows, lays out the frame, fits the cursors to it,
+/// then paints.
+pub fn render(frame: &mut Frame, snapshot: &Snapshot, nav: &mut Nav, theme: &Theme) {
+    let lists = nav.lists(snapshot);
+    nav.sync(&lists);
+    let plan = plan(frame.area(), snapshot, &lists, nav);
+    let windows = nav.frame(&plan.lines());
+    draw(frame, snapshot, &lists, nav, theme, plan, &windows);
+}
+
 /// Paints `plan` with the rows `windows` shows of each section.
-pub fn draw(
+fn draw(
     frame: &mut Frame,
     snapshot: &Snapshot,
     lists: &Lists,
@@ -1213,7 +1223,7 @@ mod tests {
     fn render((width, height): (u16, u16), view: &mut View) -> Buffer {
         let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
         terminal
-            .draw(|f| crate::render(f, &view.snapshot, &mut view.nav, &view.theme))
+            .draw(|f| super::render(f, &view.snapshot, &mut view.nav, &view.theme))
             .unwrap();
         terminal.backend().buffer().clone()
     }
