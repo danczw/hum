@@ -168,7 +168,11 @@ impl Nav {
     pub fn sync(&mut self, lists: &Lists) {
         let mut keys: [Vec<Key>; SECTIONS] = Default::default();
         keys[AGENTS] = lists.agents.iter().map(|e| e.key.clone()).collect();
-        keys[ORPHANS] = lists.orphans.iter().map(|o| Key::Proc(o.key())).collect();
+        keys[ORPHANS] = lists
+            .orphans
+            .iter()
+            .map(|o| Key::Proc(o.proc.key()))
+            .collect();
         keys[PORTS] = lists
             .ports
             .iter()
@@ -249,7 +253,7 @@ impl Nav {
 mod tests {
     use super::*;
     use crate::agents::Owner;
-    use crate::agents::fixture::agent;
+    use crate::agents::fixture::{agent, tree_proc};
     use crate::label::Label;
     use crate::ports::Holder;
     use crate::ui::Gauges;
@@ -277,12 +281,8 @@ mod tests {
             orphans: orphans
                 .iter()
                 .map(|&pid| Orphan {
-                    pid: Pid::from_u32(pid),
-                    name: "node".into(),
+                    proc: tree_proc(pid, 0),
                     from: label(),
-                    start: 7,
-                    cpu: 0.0,
-                    mem: 0,
                 })
                 .collect(),
             ports: ports

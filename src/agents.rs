@@ -467,33 +467,10 @@ fn project(cwd: Option<&Path>, home: Option<&Path>) -> String {
 }
 
 pub struct Orphan {
-    pub pid: Pid,
-    pub name: String,
+    /// At depth 0, outside any tree.
+    pub proc: Proc,
     /// The session that spawned it.
     pub from: Label,
-    pub start: u64,
-    pub cpu: f32,
-    pub mem: u64,
-}
-
-impl Orphan {
-    fn new(p: &ProcInfo, from: Label) -> Self {
-        Self {
-            pid: p.pid,
-            name: display_name(&p.name, &p.cmd),
-            from,
-            start: p.start,
-            cpu: p.cpu,
-            mem: p.mem,
-        }
-    }
-
-    pub fn key(&self) -> ProcKey {
-        ProcKey {
-            pid: self.pid,
-            start: self.start,
-        }
-    }
 }
 
 /// The session a port's process belongs to: `claude/hum`, or
@@ -563,9 +540,15 @@ impl OrphanTracker {
             .iter()
             .filter(|(pid, _)| !current.contains(pid))
             // pruned above, so each one still runs as the process seen
-            .filter_map(|(pid, (from, _))| Some(Orphan::new(procs.get(pid)?, from.clone())))
+            .filter_map(|(pid, (from, _))| {
+                let proc = Proc::new(procs.get(pid)?, 0);
+                Some(Orphan {
+                    proc,
+                    from: from.clone(),
+                })
+            })
             .collect();
-        orphans.sort_by_key(|o| o.pid);
+        orphans.sort_by_key(|o| o.proc.pid);
         orphans
     }
 }
@@ -631,7 +614,8 @@ impl EnvOrphans {
                     project: agent.map(|a| project(a.cwd.as_deref(), home)),
                     session,
                 };
-                Some(Orphan::new(p, from))
+                let proc = Proc::new(p, 0);
+                Some(Orphan { proc, from })
             })
             .collect()
     }
@@ -657,7 +641,7 @@ pub fn owner(agents: &[Agent], orphans: &[Orphan], pid: Pid, start: u64) -> Opti
             orphan: false,
         });
     }
-    let orphan = orphans.iter().find(|o| o.key() == of)?;
+    let orphan = orphans.iter().find(|o| o.proc.key() == of)?;
     Some(Owner {
         label: orphan.from.clone(),
         orphan: true,
@@ -667,9 +651,9 @@ pub fn owner(agents: &[Agent], orphans: &[Orphan], pid: Pid, start: u64) -> Opti
 /// Joins both orphan lists by pid. The tracker's entry wins: it keeps the
 /// project after the agent exits.
 fn merge(mut tracked: Vec<Orphan>, env: Vec<Orphan>) -> Vec<Orphan> {
-    let seen: HashSet<Pid> = tracked.iter().map(|o| o.pid).collect();
-    tracked.extend(env.into_iter().filter(|o| !seen.contains(&o.pid)));
-    tracked.sort_by_key(|o| o.pid);
+    let seen: HashSet<Pid> = tracked.iter().map(|o| o.proc.pid).collect();
+    tracked.extend(env.into_iter().filter(|o| !seen.contains(&o.proc.pid)));
+    tracked.sort_by_key(|o| o.proc.pid);
     tracked
 }
 
@@ -940,7 +924,7 @@ mod tests {
     }
 
     fn pids(orphans: &[Orphan]) -> Vec<u32> {
-        orphans.iter().map(|o| o.pid.as_u32()).collect()
+        orphans.iter().map(|o| o.proc.pid.as_u32()).collect()
     }
 
     #[test]
@@ -1255,16 +1239,12 @@ mod tests {
     #[test]
     fn tracked_orphan_wins_merge() {
         let orphan = |pid: u32, project: Option<&str>| Orphan {
-            pid: Pid::from_u32(pid),
-            name: "tail".into(),
+            proc: super::fixture::tree_proc(pid, 0),
             from: Label {
                 kind: "claude",
                 project: project.map(Into::into),
                 session: None,
             },
-            start: 0,
-            cpu: 0.0,
-            mem: 0,
         };
         let merged = merge(
             vec![orphan(20, Some("a"))],

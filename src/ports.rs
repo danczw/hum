@@ -429,12 +429,12 @@ mod tests {
         ports.host.listen.clear();
         let procs = HashMap::from([proc(30, 1, 401, "python3")]);
         let orphan = Orphan {
-            pid: Pid::from_u32(30),
-            name: "python3".into(),
+            proc: agents::Proc {
+                name: "python3".into(),
+                start: 401,
+                ..agents::fixture::tree_proc(30, 0)
+            },
             from: agents[0].label(),
-            start: 401,
-            cpu: 0.0,
-            mem: 0,
         };
         let got = ports.observe(&procs, after(1000), &[], &[orphan]);
         assert_eq!(rows(&got), [(8123, Some(30), "python3")]);
