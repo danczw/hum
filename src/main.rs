@@ -11,6 +11,7 @@ mod ports;
 mod theme;
 mod ui;
 
+use std::fs;
 use std::io;
 use std::process::ExitCode;
 use std::time::{Duration, Instant, SystemTime};
@@ -21,7 +22,7 @@ use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
 use agents::Sessions;
 use cli::Action;
-use host::{Host, ProcHost};
+use host::ProcHost;
 use nav::{Intent, Nav, Outcome};
 use ports::Ports;
 use theme::Theme;
@@ -32,7 +33,6 @@ const CPU_SETTLE: Duration = Duration::from_millis(200);
 
 struct App {
     sys: System,
-    host: ProcHost,
     sessions: Sessions,
     ports: Ports,
     tick: Duration,
@@ -45,7 +45,6 @@ impl App {
         let copilot = copilot::home(std::env::var_os("COPILOT_HOME"), home.as_deref());
         Ok(Self {
             sys: System::new().map_err(io::Error::other)?,
-            host: ProcHost,
             sessions: Sessions::new(home, claude, copilot, agents, tick, ProcHost),
             ports: Ports::new(ProcHost, tick),
             tick,
@@ -54,7 +53,6 @@ impl App {
 
     fn refresh(&mut self) -> Snapshot {
         self.sys.refresh_cpu_usage();
-        self.sys.refresh_memory();
         self.sys.refresh_processes_specifics(
             ProcessesToUpdate::All,
             true,
@@ -75,7 +73,7 @@ impl App {
         let (agents, orphans) = self.sessions.observe(&procs, at, SystemTime::now());
         let ports = self.ports.observe(&procs, at, &agents, &orphans);
         Snapshot {
-            gauges: Gauges::read(&self.sys, &self.host),
+            gauges: Gauges::read(&self.sys),
             agents,
             orphans,
             ports,
@@ -86,7 +84,8 @@ impl App {
 impl Gauges {
     /// The only read of `System` for drawing. Reads every core each tick so
     /// the grid shows as soon as it is toggled.
-    fn read(sys: &System, host: &impl Host) -> Self {
+    fn read(sys: &System) -> Self {
+        let meminfo = fs::read_to_string("/proc/meminfo").unwrap_or_default();
         Self {
             cpu: f64::from(sys.global_cpu_usage()) / 100.0,
             cores: sys
@@ -94,11 +93,8 @@ impl Gauges {
                 .iter()
                 .map(|c| f64::from(c.usage()) / 100.0)
                 .collect(),
-            mem: (sys.used_memory(), sys.total_memory()),
-            swap: host
-                .meminfo()
-                .and_then(|m| meminfo::swap(&m))
-                .unwrap_or_else(|| (sys.used_swap(), sys.total_swap())),
+            mem: meminfo::mem(&meminfo).unwrap_or_default(),
+            swap: meminfo::swap(&meminfo).unwrap_or_default(),
         }
     }
 }

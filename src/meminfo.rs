@@ -1,3 +1,15 @@
+/// Memory (used, total) in bytes from the text of `/proc/meminfo`, with used
+/// as MemTotal - MemAvailable, as sysinfo computes it. None without both.
+pub fn mem(meminfo: &str) -> Option<(u64, u64)> {
+    let field = |name| {
+        meminfo
+            .lines()
+            .find_map(|l| kib(l.strip_prefix(name)?.strip_prefix(':')?))
+    };
+    let total = field("MemTotal")?;
+    Some((total.saturating_sub(field("MemAvailable")?), total))
+}
+
 /// Swap (used, total) in bytes from the text of `/proc/meminfo`. Used leaves
 /// out SwapCached, which also sits in RAM, and Zswapped, which is compressed
 /// in RAM rather than on the device, as htop does. SwapCached or Zswapped
@@ -42,6 +54,7 @@ mod tests {
     const MEMINFO: &str = "\
 MemTotal:       32617072 kB
 MemFree:         1203424 kB
+MemAvailable:   16308536 kB
 SwapCached:        65536 kB
 SwapTotal:       8388608 kB
 SwapFree:        7340032 kB
@@ -54,6 +67,11 @@ Dirty:               412 kB
     fn subtracts_cached_and_zswapped() {
         // 8192M total - 7168M free - 64M cached - 256M zswapped
         assert_eq!(swap(MEMINFO), Some((704 * MIB, 8192 * MIB)));
+    }
+
+    #[test]
+    fn mem_is_total_less_available() {
+        assert_eq!(mem(MEMINFO), Some((16308536 * 1024, 32617072 * 1024)));
     }
 
     #[test]

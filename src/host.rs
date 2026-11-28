@@ -1,5 +1,6 @@
-//! Every read of /proc and of Claude Code's config dir goes through
-//! [`Host`], so tests run on [`MemHost`] without real pids or temp dirs.
+//! The reads of /proc and of Claude Code's config dir that agent and port
+//! tracking need go through [`Host`], so tests run on [`MemHost`] without
+//! real pids or temp dirs.
 
 use std::fs;
 use std::io::{Read, Seek, SeekFrom};
@@ -20,7 +21,6 @@ pub trait Host {
     /// The socket inodes among `pid`'s fds; empty when its fd table is
     /// unreadable, as another user's is.
     fn socket_inodes(&self, pid: Pid) -> Vec<u64>;
-    fn meminfo(&self) -> Option<String>;
     /// A file's text; None when missing or unreadable.
     fn read(&self, path: &Path) -> Option<String>;
     /// A file's bytes from `offset` on; None when missing or shorter than
@@ -111,10 +111,6 @@ impl Host for ProcHost {
             .collect()
     }
 
-    fn meminfo(&self) -> Option<String> {
-        fs::read_to_string("/proc/meminfo").ok()
-    }
-
     fn read(&self, path: &Path) -> Option<String> {
         fs::read_to_string(path).ok()
     }
@@ -169,7 +165,6 @@ mod mem {
         /// (port, inode) of each LISTEN row on 127.0.0.1.
         pub listen: Vec<(u16, u64)>,
         pub sockets: HashMap<Pid, Vec<u64>>,
-        pub meminfo: Option<String>,
         /// Files by path, with their text and times; a dir exists while it
         /// holds a file.
         pub files: BTreeMap<PathBuf, (String, Times)>,
@@ -230,10 +225,6 @@ mod mem {
 
         fn socket_inodes(&self, pid: Pid) -> Vec<u64> {
             self.sockets.get(&pid).cloned().unwrap_or_default()
-        }
-
-        fn meminfo(&self) -> Option<String> {
-            self.meminfo.clone()
         }
 
         fn read(&self, path: &Path) -> Option<String> {
