@@ -130,7 +130,6 @@ struct Plan {
 /// Everything below the gauge line.
 struct Body {
     grid: Option<(CoreGrid, Rect)>,
-    compact: bool,
     /// Indexed by [`AGENTS`], [`ORPHANS`] and [`PORTS`].
     slots: [Slot; SECTIONS],
     help: Option<HelpBox>,
@@ -245,7 +244,6 @@ fn plan(area: Rect, snapshot: &Snapshot, lists: &Lists, nav: &Nav) -> Plan {
         gauges,
         body: Ok(Body {
             grid: grid.map(|g| (g, cores)),
-            compact,
             slots,
             help: nav.help().map(|_| HelpBox::new(area)),
             sides,
@@ -276,11 +274,7 @@ fn draw(
 ) {
     draw_gauges(frame, &snapshot.gauges, plan.gauges, theme);
     let Body {
-        grid,
-        compact,
-        slots,
-        help,
-        ..
+        grid, slots, help, ..
     } = match plan.body {
         Ok(body) => body,
         Err(hint) => {
@@ -298,7 +292,7 @@ fn draw(
             &lists.ports,
             snapshot.ports.len(),
             slots[PORTS].width(),
-            compact,
+            matches!(slots[PORTS], Slot::Footer(_)),
             theme,
         ),
     ];
