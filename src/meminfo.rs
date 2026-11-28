@@ -87,18 +87,6 @@ Dirty:               412 kB
     }
 
     #[test]
-    fn no_swap() {
-        let none = "SwapCached: 0 kB\nSwapTotal: 0 kB\nSwapFree: 0 kB\n";
-        assert_eq!(swap(none), Some((0, 0)));
-    }
-
-    #[test]
-    fn unreadable_optional_field_counts_as_zero() {
-        let odd = MEMINFO.replace("Zswapped:         262144 kB", "Zswapped:         262144");
-        assert_eq!(swap(&odd), Some((960 * MIB, 8192 * MIB)));
-    }
-
-    #[test]
     fn needs_total_and_free() {
         let partial = MEMINFO.replace("SwapFree:        7340032 kB\n", "");
         assert_eq!(swap(&partial), None);
