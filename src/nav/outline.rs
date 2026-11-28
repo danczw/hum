@@ -70,7 +70,7 @@ impl Outline {
         match fold {
             Fold::Collapse if *at != Key::Proc(root) => return Some(Key::Proc(root)),
             // kept closed; children spawned later start collapsed unless `all`
-            _ if !agent.has_children() => {}
+            _ if agent.children() == 0 => {}
             Fold::Toggle => {
                 if self.open.remove(&root) {
                     self.all = false;
@@ -97,7 +97,7 @@ impl Outline {
     pub fn sync(&mut self, agents: &[Agent], at: Option<&Key>) -> Option<Key> {
         let roots: HashSet<ProcKey> = agents
             .iter()
-            .filter(|a| a.has_children())
+            .filter(|a| a.children() > 0)
             .map(Agent::key)
             .collect();
         if self.all {
