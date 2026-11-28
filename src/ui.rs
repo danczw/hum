@@ -2,7 +2,7 @@ use ratatui::Frame;
 use ratatui::layout::{Alignment, Constraint, Flex, Layout, Rect};
 use ratatui::style::Style;
 use ratatui::symbols::border;
-use ratatui::text::{Line, Span};
+use ratatui::text::{Line, Span, Text};
 use ratatui::widgets::{Block, Borders, Cell, Clear, Padding, Paragraph, Row, Table, TableState};
 
 use crate::agents::{Agent, Orphan};
@@ -169,7 +169,7 @@ fn block(borders: Borders, divider: bool) -> Block<'static> {
 
 impl Plan {
     /// The lines each section and the help get, for [`Nav::frame`].
-    pub fn lines(&self) -> Lines {
+    fn lines(&self) -> Lines {
         let Ok(Body {
             slots, help, sides, ..
         }) = &self.body
@@ -412,11 +412,9 @@ fn draw_cores(frame: &mut Frame, cores: &[f64], grid: CoreGrid, area: Rect, them
     } else {
         cores.len()
     };
-    let cols: Vec<Rect> =
-        Layout::horizontal(vec![Constraint::Length(grid.cell()); grid.cols.into()])
-            .spacing(CORE_GAP)
-            .split(area)
-            .to_vec();
+    let cols = Layout::horizontal(vec![Constraint::Length(grid.cell()); grid.cols.into()])
+        .spacing(CORE_GAP)
+        .split(area);
     let at = |i: usize| Rect {
         y: area.y + (i % rows) as u16,
         height: 1,
@@ -844,7 +842,7 @@ fn draw_footer(frame: &mut Frame, section: Section, area: Rect, theme: &Theme) {
         let tail = if rest == 0 {
             0
         } else {
-            3 + rest.to_string().len()
+            4 + rest.ilog10() as usize
         };
         if len + tail > room {
             break;
@@ -969,7 +967,7 @@ fn draw_help(frame: &mut Frame, help: HelpBox, scroll: usize) {
     }
     frame.render_widget(Clear, help.area);
     frame.render_widget(
-        Paragraph::new(help.lines.into_iter().map(Line::from).collect::<Vec<_>>())
+        Paragraph::new(help.lines.into_iter().collect::<Text>())
             .block(block)
             .scroll((scroll as u16, 0)),
         help.area,
