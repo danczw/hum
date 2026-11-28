@@ -23,7 +23,7 @@ use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 use agents::Sessions;
 use cli::Action;
 use host::ProcHost;
-use nav::{Intent, Nav, Outcome};
+use nav::{Intent, Nav};
 use ports::Ports;
 use theme::Theme;
 use ui::{Gauges, Snapshot};
@@ -151,7 +151,7 @@ fn run(mut terminal: DefaultTerminal, app: &mut App, theme: &Theme) -> io::Resul
             && let Event::Key(key) = event::read()?
             && key.kind == KeyEventKind::Press
             && let Some(intent) = intent(key.code)
-            && nav.handle(intent, &snapshot) == Outcome::Quit
+            && nav.handle(intent, &snapshot)
         {
             return Ok(());
         }

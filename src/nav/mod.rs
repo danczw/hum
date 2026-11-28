@@ -56,12 +56,6 @@ pub enum Intent {
     Widen,
 }
 
-#[derive(Debug, PartialEq)]
-pub enum Outcome {
-    Continue,
-    Quit,
-}
-
 /// The room one frame gives each part, from [`crate::ui::render`].
 #[derive(Debug, Default)]
 pub struct Lines {
@@ -103,24 +97,25 @@ pub struct Nav {
 }
 
 impl Nav {
-    pub fn handle(&mut self, intent: Intent, snapshot: &Snapshot) -> Outcome {
+    /// True when hum should quit.
+    pub fn handle(&mut self, intent: Intent, snapshot: &Snapshot) -> bool {
         use Intent::*;
         // the cursor stays put behind the help
         if let Some(scroll) = &mut self.help {
             match intent {
-                Quit => return Outcome::Quit,
+                Quit => return true,
                 Back | Help => self.help = None,
                 Down => *scroll = (*scroll + 1).min(self.help_overflow),
                 Up => *scroll = scroll.saturating_sub(1),
                 _ => {}
             }
-            return Outcome::Continue;
+            return false;
         }
         let focus = &mut self.focus;
         let agents = &snapshot.agents;
         match intent {
             Back if focus.clear() => {}
-            Quit | Back => return Outcome::Quit,
+            Quit | Back => return true,
             Help => self.help = Some(0),
             Down => focus.step(1),
             Up => focus.step(-1),
@@ -143,7 +138,7 @@ impl Nav {
             Narrow => self.resplit(1),
             Widen => self.resplit(-1),
         }
-        Outcome::Continue
+        false
     }
 
     /// Takes in a new snapshot: forgets exited sessions and moves a cursor
@@ -367,7 +362,7 @@ mod tests {
 
     fn press(nav: &mut Nav, snapshot: &Snapshot, intents: &[Intent]) {
         for &intent in intents {
-            assert_eq!(nav.handle(intent, snapshot), Outcome::Continue);
+            assert!(!nav.handle(intent, snapshot));
         }
     }
 
@@ -381,7 +376,7 @@ mod tests {
         assert!(nav.shows(AGENTS));
         press(&mut nav, &now, &[Back]);
         assert!(!nav.shows(AGENTS));
-        assert_eq!(nav.handle(Back, &now), Outcome::Quit);
+        assert!(nav.handle(Back, &now));
     }
 
     #[test]
@@ -403,7 +398,7 @@ mod tests {
         frame(&mut nav, &now, &lines(true));
         assert_eq!(nav.help(), Some(0));
         assert_eq!(nav.focus.selected(AGENTS), Some(&pid(10)));
-        assert_eq!(nav.handle(Quit, &now), Outcome::Quit);
+        assert!(nav.handle(Quit, &now));
     }
 
     #[test]
