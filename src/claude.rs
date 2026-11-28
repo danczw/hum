@@ -152,14 +152,9 @@ pub fn running_subagents(
 /// The name of Claude Code's project dir for `cwd`: each UTF-16 unit but
 /// ASCII letters and digits as `-`, as its JavaScript counts them.
 fn project_dir(cwd: &Path) -> String {
-    let mut name = String::new();
-    for c in cwd.to_string_lossy().chars() {
-        match c.is_ascii_alphanumeric() {
-            true => name.push(c),
-            false => name.extend(std::iter::repeat_n('-', c.len_utf16())),
-        }
-    }
-    name
+    let keep = |u: u16| char::from_u32(u.into()).filter(char::is_ascii_alphanumeric);
+    let cwd = cwd.to_string_lossy();
+    cwd.encode_utf16().map(|u| keep(u).unwrap_or('-')).collect()
 }
 
 /// A subagent meta file's kind, see [`Subagent`]. None once it finished,
