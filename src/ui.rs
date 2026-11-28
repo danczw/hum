@@ -7,7 +7,7 @@ use ratatui::widgets::{
     Block, BorderType, Borders, Cell, Clear, Padding, Paragraph, Row, Table, TableState,
 };
 
-use crate::agents::{Agent, Orphan, Owner};
+use crate::agents::{Agent, Orphan};
 use crate::label::cut;
 use crate::nav::outline::{self, Entry};
 use crate::nav::{AGENTS, Lines, Lists, Nav, ORPHANS, PORTS, SECTIONS, Window};
@@ -629,24 +629,22 @@ fn ports_section(
     let agent_max = usize::from(width.saturating_sub(PORTS_FIXED)) * 2 / 3;
     // `:3000*`
     let port = |p: &Listener| {
-        let star = match (p.public, p.owner.is_some()) {
-            (false, _) => None,
-            (true, true) => Some(Span::styled("*", theme.warn)),
-            (true, false) => Some(Span::raw("*")),
-        };
         let mut spans = vec![Span::raw(format!(":{}", p.port))];
-        spans.extend(star);
+        if p.public {
+            let warn = p.owner.is_some().then_some(theme.warn);
+            spans.push(Span::styled("*", warn.unwrap_or_default()));
+        }
         spans
     };
     // `:3000* node claude/hum`, or `:5432 postgres` without an owner
     let inline = |p: &&Listener| {
         let mut spans = port(p);
-        spans.extend(
-            std::iter::once(p.name().to_string())
-                .chain(p.owner.as_ref().map(Owner::to_string))
-                .filter(|s| !s.is_empty())
-                .map(|s| Span::raw(format!(" {s}"))),
-        );
+        if !p.name().is_empty() {
+            spans.push(Span::raw(format!(" {}", p.name())));
+        }
+        if let Some(owner) = &p.owner {
+            spans.push(Span::raw(format!(" {owner}")));
+        }
         Line::from(spans)
     };
     let row = |p: &&Listener| {
@@ -1060,7 +1058,7 @@ mod tests {
     use ratatui::style::{Color, Modifier};
     use sysinfo::Pid;
 
-    use crate::agents::{self, BusyTracker, ProcInfo, Subagent};
+    use crate::agents::{self, BusyTracker, Owner, ProcInfo, Subagent};
     use crate::host::MemHost;
     use crate::label::Label;
     use crate::nav::Intent;
