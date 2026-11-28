@@ -874,6 +874,35 @@ pub mod fixture {
         };
         (info.pid, info)
     }
+
+    /// A process row at `depth` in an agent's tree.
+    pub fn tree_proc(pid: u32, depth: usize) -> Proc {
+        Proc {
+            pid: Pid::from_u32(pid),
+            name: String::new(),
+            cpu: 0.0,
+            mem: 0,
+            depth,
+            start: 7,
+        }
+    }
+
+    /// A session at `root` with `kids` children at `root + 1` on.
+    pub fn agent(root: u32, kids: u32) -> Agent {
+        let mut procs = vec![tree_proc(root, 0)];
+        procs.extend((1..=kids).map(|i| tree_proc(root + i, 1)));
+        Agent {
+            kind: "claude",
+            project: String::new(),
+            procs,
+            cpu: 0.0,
+            cpu_busy: false,
+            reported: None,
+            session: None,
+            session_id: None,
+            subagents: Vec::new(),
+        }
+    }
 }
 
 #[cfg(test)]

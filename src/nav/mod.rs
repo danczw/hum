@@ -248,39 +248,12 @@ impl Nav {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::agents::{Owner, Proc};
+    use crate::agents::Owner;
+    use crate::agents::fixture::agent;
     use crate::label::Label;
     use crate::ports::Holder;
     use crate::ui::Gauges;
     use Intent::*;
-
-    fn proc(pid: u32, depth: usize) -> Proc {
-        Proc {
-            pid: Pid::from_u32(pid),
-            name: String::new(),
-            cpu: 0.0,
-            mem: 0,
-            depth,
-            start: 7,
-        }
-    }
-
-    /// A session at `root` with `kids` children at `root + 1` on.
-    fn agent(root: u32, kids: u32) -> Agent {
-        let mut procs = vec![proc(root, 0)];
-        procs.extend((1..=kids).map(|i| proc(root + i, 1)));
-        Agent {
-            kind: "claude",
-            project: String::new(),
-            procs,
-            cpu: 0.0,
-            cpu_busy: false,
-            reported: None,
-            session: None,
-            session_id: None,
-            subagents: Vec::new(),
-        }
-    }
 
     fn label() -> Label {
         Label {

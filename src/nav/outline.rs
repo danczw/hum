@@ -144,31 +144,11 @@ mod tests {
     use sysinfo::Pid;
 
     use super::*;
+    use crate::agents::fixture;
 
     /// A session per root pid, each with one child at `root + 1`.
     fn agents(roots: &[u32]) -> Vec<Agent> {
-        let proc = |pid: u32, depth| Proc {
-            pid: Pid::from_u32(pid),
-            name: String::new(),
-            cpu: 0.0,
-            mem: 0,
-            depth,
-            start: 7,
-        };
-        roots
-            .iter()
-            .map(|&pid| Agent {
-                kind: "claude",
-                project: String::new(),
-                procs: vec![proc(pid, 0), proc(pid + 1, 1)],
-                cpu: 0.0,
-                cpu_busy: false,
-                reported: None,
-                session: None,
-                session_id: None,
-                subagents: Vec::new(),
-            })
-            .collect()
+        roots.iter().map(|&pid| fixture::agent(pid, 1)).collect()
     }
 
     fn pid(pid: u32) -> Key {
