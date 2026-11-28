@@ -78,9 +78,10 @@ impl Pane {
 
     /// Shows none of the section's rows this frame, so `Tab` passes over it.
     /// The cursor keeps its row for when they show again.
-    pub fn hide(&mut self) {
+    pub fn hide(&mut self) -> Window {
         self.keys.clear();
         self.page = 1;
+        Window::default()
     }
 
     fn select(&mut self, index: usize) {

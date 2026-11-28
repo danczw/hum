@@ -191,14 +191,13 @@ impl Nav {
     /// moves focus off a section that folded away. A hidden section gets an
     /// empty window.
     pub fn frame(&mut self, lines: &Lines) -> [Window; SECTIONS] {
-        let mut windows: [Window; SECTIONS] = Default::default();
-        for (section, window) in windows.iter_mut().enumerate() {
+        let windows = std::array::from_fn(|section| {
             let pane = self.focus.pane(section);
             match lines.sections[section] {
-                Some(height) => *window = pane.frame(height),
+                Some(height) => pane.frame(height),
                 None => pane.hide(),
             }
-        }
+        });
         self.focus.settle();
         self.help_overflow = lines.help_overflow;
         self.sides = lines.sides;
