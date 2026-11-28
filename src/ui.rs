@@ -751,21 +751,15 @@ fn stack<const N: usize>(
     }
     let areas: [Rect; N] = Layout::vertical(heights.map(Constraint::Length)).areas(area);
     std::array::from_fn(|i| {
-        let area = areas[i];
-        let (borders, divider) = if !compact {
-            (Borders::ALL, false)
-        } else if i == N - 1 && footer {
+        let (area, last) = (areas[i], i == N - 1);
+        if footer && last {
             return Slot::Footer(area);
+        }
+        // compact: one box, split by dividers
+        let (borders, divider) = if compact && !last {
+            (Borders::ALL - Borders::BOTTOM, i > 0)
         } else {
-            let bottom = if i == N - 1 {
-                Borders::BOTTOM
-            } else {
-                Borders::NONE
-            };
-            (
-                Borders::TOP | Borders::LEFT | Borders::RIGHT | bottom,
-                i > 0,
-            )
+            (Borders::ALL, compact && i > 0)
         };
         let inner = block(borders, divider).inner(area).height;
         // a single line goes to a row, not to a header with nothing under it
