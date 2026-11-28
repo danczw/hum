@@ -524,19 +524,17 @@ impl OrphanTracker {
 
         let mut current = HashSet::new();
         for agent in agents {
+            // A nested agent whose parent agent exited is now a root, not an
+            // orphan. Trees are disjoint, so no later agent re-adds it.
+            self.seen.remove(&agent.root().pid);
             let label = agent.label();
             for p in &agent.procs[1..] {
                 current.insert(p.pid);
                 self.seen.insert(p.pid, (label.clone(), p.start));
             }
         }
-        // A nested agent whose parent agent exited is now a root, not an orphan.
-        for agent in agents {
-            self.seen.remove(&agent.root().pid);
-        }
 
-        let mut orphans: Vec<Orphan> = self
-            .seen
+        self.seen
             .iter()
             .filter(|(pid, _)| !current.contains(pid))
             // pruned above, so each one still runs as the process seen
@@ -547,9 +545,7 @@ impl OrphanTracker {
                     from: from.clone(),
                 })
             })
-            .collect();
-        orphans.sort_by_key(|o| o.proc.pid);
-        orphans
+            .collect()
     }
 }
 
@@ -651,9 +647,10 @@ pub fn owner(agents: &[Agent], orphans: &[Orphan], pid: Pid, start: u64) -> Opti
 /// Joins both orphan lists by pid. The tracker's entry wins: it keeps the
 /// project after the agent exits.
 fn merge(mut tracked: Vec<Orphan>, env: Vec<Orphan>) -> Vec<Orphan> {
-    let seen: HashSet<Pid> = tracked.iter().map(|o| o.proc.pid).collect();
-    tracked.extend(env.into_iter().filter(|o| !seen.contains(&o.proc.pid)));
+    tracked.extend(env);
+    // stable, so the tracker's entry stays first among equal pids
     tracked.sort_by_key(|o| o.proc.pid);
+    tracked.dedup_by_key(|o| o.proc.pid);
     tracked
 }
 
