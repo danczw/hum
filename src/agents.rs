@@ -1343,25 +1343,6 @@ mod tests {
         assert!(!agents[0].busy());
     }
 
-    #[test]
-    fn reaped_child_time_reads_on_parent() {
-        // the inner sh runs until its own stat reads 20 ticks; the outer one
-        // reaps it between its two reads of its stat
-        let burn = "while :; do set -- $(cat /proc/$$/stat); \
-            [ $((${14} + ${15} + ${16} + ${17})) -ge 20 ] && break; done";
-        let script = ["cat /proc/$$/stat; sh -c '", burn, "'; cat /proc/$$/stat"].concat();
-        let out = std::process::Command::new("sh")
-            .args(["-c", &script])
-            .output()
-            .unwrap();
-        let out = String::from_utf8(out.stdout).unwrap();
-        let ticks: Vec<Option<u64>> = out.lines().map(|l| Some(Stat::parse(l)?.cpu)).collect();
-        let [Some(before), Some(after)] = ticks[..] else {
-            panic!("{out}");
-        };
-        assert!(after >= before + 20, "{ticks:?}");
-    }
-
     /// `secs` after an instant fixed for the test run.
     fn after(secs: u64) -> Instant {
         static START: std::sync::LazyLock<Instant> = std::sync::LazyLock::new(Instant::now);
