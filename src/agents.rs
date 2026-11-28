@@ -691,8 +691,8 @@ impl BusyTracker {
     }
 
     pub fn update(&mut self, agents: &mut [Agent]) {
-        let roots: HashSet<ProcKey> = agents.iter().map(Agent::key).collect();
-        self.samples.retain(|root, _| roots.contains(root));
+        self.samples
+            .retain(|root, _| agents.iter().any(|a| a.key() == *root));
         for agent in agents {
             let window = self.samples.entry(agent.key()).or_default();
             if window.len() == self.window {
@@ -734,8 +734,8 @@ impl TreeCpu {
     /// sysinfo's sum before the first: one with a member that can't be read,
     /// or one whose ticks fell because a member left the tree with them.
     pub fn update(&mut self, agents: &mut [Agent], now: Instant, host: &impl Host) {
-        let roots: HashSet<ProcKey> = agents.iter().map(Agent::key).collect();
-        self.prev.retain(|root, _| roots.contains(root));
+        self.prev
+            .retain(|root, _| agents.iter().any(|a| a.key() == *root));
         for agent in agents {
             // Parents come before their children, so a child reaped between
             // the two reads is in neither; such a read is None and leaves the
