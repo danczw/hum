@@ -115,9 +115,7 @@ fn main() -> io::Result<ExitCode> {
             return Ok(ExitCode::from(2));
         }
     };
-    // leaked once; agent kinds are &'static str
-    let agents = opts.agents.into_iter().map(|a| &*a.leak()).collect();
-    let mut app = App::new(opts.interval, agents)?;
+    let mut app = App::new(opts.interval, opts.agents)?;
     let theme = Theme::from_env();
     let terminal = ratatui::init();
     let result = run(terminal, &mut app, &theme);
