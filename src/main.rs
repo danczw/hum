@@ -193,6 +193,8 @@ fn intent(code: KeyCode) -> Option<Intent> {
         KeyCode::Char('c') => Intent::CollapseAll,
         KeyCode::Char('1') => Intent::Cores,
         KeyCode::Char('a') => Intent::AllPorts,
+        KeyCode::Char('<') => Intent::Narrow,
+        KeyCode::Char('>') => Intent::Widen,
         _ => return None,
     })
 }

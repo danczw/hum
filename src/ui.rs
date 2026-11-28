@@ -134,6 +134,7 @@ struct Body {
     /// Indexed by [`AGENTS`], [`ORPHANS`] and [`PORTS`].
     slots: [Slot; SECTIONS],
     help: Option<HelpBox>,
+    sides: Option<(u16, u16)>,
 }
 
 /// Where a section draws.
@@ -172,7 +173,10 @@ fn block(borders: Borders, divider: bool) -> Block<'static> {
 impl Plan {
     /// The lines each section and the help get, for [`Nav::frame`].
     pub fn lines(&self) -> Lines {
-        let Ok(Body { slots, help, .. }) = &self.body else {
+        let Ok(Body {
+            slots, help, sides, ..
+        }) = &self.body
+        else {
             return Lines::default();
         };
         Lines {
@@ -181,6 +185,7 @@ impl Plan {
                 Slot::Footer(_) => None,
             }),
             help_overflow: help.as_ref().map_or(0, |h| h.lines.len() - h.shown),
+            sides: *sides,
         }
     }
 }
@@ -215,9 +220,18 @@ pub fn plan(area: Rect, snapshot: &Snapshot, lists: &Lists, nav: &Nav) -> Plan {
 
     let rows = [lists.agents.len(), lists.orphans.len(), lists.ports.len()];
     let sections = [AGENTS, ORPHANS, PORTS].map(|s| (rows[s], nav.shows(s)));
+    // tenths the keys step through: each end is the first the clamp holds,
+    // so no press is dead
+    let sides = wide.then(|| {
+        let width = body.width;
+        (
+            (SIDE_MIN * 10 + 9) / width,
+            ((width - AGENTS_MIN) * 10).div_ceil(width),
+        )
+    });
     // ports end the stack they are in, so a compact box folds them
     let slots = if wide {
-        let side = (body.width * 2 / 5).max(SIDE_MIN);
+        let side = (body.width * nav.side() / 10).clamp(SIDE_MIN, body.width - AGENTS_MIN);
         let [left, right] =
             Layout::horizontal([Constraint::Fill(1), Constraint::Length(side)]).areas(body);
         let [agents, orphans, ports] = sections;
@@ -234,6 +248,7 @@ pub fn plan(area: Rect, snapshot: &Snapshot, lists: &Lists, nav: &Nav) -> Plan {
             compact,
             slots,
             help: nav.help().map(|_| HelpBox::new(area)),
+            sides,
         }),
     }
 }
@@ -254,6 +269,7 @@ pub fn draw(
         compact,
         slots,
         help,
+        ..
     } = match plan.body {
         Ok(body) => body,
         Err(hint) => {
@@ -880,7 +896,7 @@ fn title(section: &Section, shows: bool, theme: &Theme) -> Vec<Span<'static>> {
     ]
 }
 
-const HELP: [&str; 14] = [
+const HELP: [&str; 15] = [
     "j k ↑ ↓  move cursor, scroll help",
     "g G      first, last row",
     "PgUp/Dn  move a page",
@@ -892,6 +908,7 @@ const HELP: [&str; 14] = [
     "e c      expand, collapse all",
     "1        per-core cpu",
     "a        all or agent ports",
+    "< >      narrow, widen agents",
     "Esc      close help/cursor or quit",
     "q        quit",
     "?        toggle this help",
@@ -1543,6 +1560,30 @@ mod tests {
     }
 
     #[test]
+    fn angle_keys_move_the_agents_border_within_both_minimums() {
+        let border = |presses: &[Intent]| {
+            let mut view = view();
+            // keys step within the sides the last frame reported
+            for &intent in presses {
+                draw_view((148, 16), mockup(), &mut view);
+                view.press(intent);
+            }
+            // the agents box's width: where the side box's corner starts
+            let lines = text(&draw_view((148, 16), mockup(), &mut view));
+            lines[2].chars().skip(1).position(|c| c == '╭').unwrap() as u16 + 1
+        };
+        let default = border(&[]);
+        assert!(border(&[Intent::Widen]) > default);
+        assert!(border(&[Intent::Narrow]) < default);
+        assert_eq!(148 - border(&[Intent::Widen; 9]), SIDE_MIN);
+        assert_eq!(border(&[Intent::Narrow; 9]), AGENTS_MIN);
+        // no dead presses at the ends: one step back moves the border
+        let back = |a, b| [vec![a; 9], vec![b]].concat();
+        assert!(148 - border(&back(Intent::Widen, Intent::Narrow)) > SIDE_MIN);
+        assert!(border(&back(Intent::Narrow, Intent::Widen)) > AGENTS_MIN);
+    }
+
+    #[test]
     fn compact_panes_give_folded_ports_no_lines() {
         let mut view = view();
         view.load(snapshot(scan(&mockup()), eight_cores()));
@@ -1955,8 +1996,8 @@ mod tests {
         // too short for one column: two, with every line shown
         for (size, two) in [
             ((74, 10), true),
-            ((74, 15), true),
-            ((74, 16), false),
+            ((74, 16), true),
+            ((74, 17), false),
             ((74, 30), false),
         ] {
             let lines = text(&draw_view(size, mockup(), &mut view));
@@ -1982,8 +2023,8 @@ mod tests {
     fn help_takes_more_columns_in_a_wide_short_pane() {
         let mut view = view();
         view.press(Intent::Help);
-        // 4 rows need 4 columns, 134 wide; 5 rows fit in 3
-        for size in [(134, 6), (120, 7)] {
+        // 4 rows need 4 columns, 138 wide; 5 rows fit in 3
+        for size in [(138, 6), (120, 7)] {
             let lines = text(&draw_view(size, mockup(), &mut view));
             for help in HELP {
                 assert!(
@@ -2000,7 +2041,7 @@ mod tests {
         let mut view = view();
         view.press(Intent::Help);
         let last = HELP[HELP.len() - 1];
-        // two columns of 7 rows in 6: the last row is below
+        // two columns of 8 rows in 6: the last 2 rows are below
         let lines = text(&draw_view((74, 8), mockup(), &mut view));
         assert!(!lines.iter().any(|l| l.contains(last)), "{lines:#?}");
         assert!(
@@ -2011,14 +2052,14 @@ mod tests {
             view.press(Intent::Down);
         }
         let lines = text(&draw_view((74, 8), mockup(), &mut view));
-        assert_eq!(view.nav.help(), Some(1));
+        assert_eq!(view.nav.help(), Some(2));
         assert!(lines.iter().any(|l| l.contains(last)), "{lines:#?}");
         assert!(
             lines[0].contains(" help ↑ ") && !lines[7].contains('↓'),
             "{lines:#?}"
         );
         // a pane with room shows it all, back at the top
-        let lines = text(&draw_view((74, 16), mockup(), &mut view));
+        let lines = text(&draw_view((74, 17), mockup(), &mut view));
         assert_eq!(view.nav.help(), Some(0));
         assert!(lines.iter().any(|l| l.contains(HELP[0])), "{lines:#?}");
     }
