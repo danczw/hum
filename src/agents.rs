@@ -6,7 +6,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use sysinfo::{Pid, System};
 
-use crate::claude::{self, Name, SessionFile, SessionId, Subagent};
+use crate::claude::{self, Name, SessionFile, SessionId};
 use crate::copilot::Copilot;
 use crate::host::{Host, ProcHost};
 use crate::label::{Label, cut};
@@ -115,6 +115,22 @@ impl Proc {
             start: self.start,
         }
     }
+}
+
+/// How long a subagent may go without writing before it counts as stopped,
+/// see [`claude::running_subagents`] and [`crate::copilot`]. A minute past
+/// Claude Code's longest Bash timeout, 10 minutes, so a subagent waiting on
+/// one command stays listed.
+pub const SUBAGENT_QUIET: Duration = Duration::from_secs(660);
+
+/// A subagent an agent runs inside its own process, so it has no pid.
+#[derive(Clone)]
+pub struct Subagent {
+    /// The `<id>` in `agent-<id>.meta.json`, or Copilot's `agentId`.
+    pub id: String,
+    /// The meta file's `name`, else its `agentType`, e.g. `Explore`; for
+    /// Copilot its `agentDisplayName`.
+    pub kind: String,
 }
 
 pub struct Agent {

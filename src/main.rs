@@ -3,6 +3,7 @@ mod claude;
 mod cli;
 mod copilot;
 mod host;
+mod json;
 mod label;
 mod meminfo;
 mod nav;
