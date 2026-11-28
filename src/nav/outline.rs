@@ -231,46 +231,30 @@ mod tests {
     }
 
     #[test]
-    fn expand_all_opens_roots_that_gain_children() {
+    fn expand_all_opens_roots_that_gain_children_and_new_sessions() {
         let mut outline = Outline::default();
         let mut now = agents(&[10, 20]);
         now[1].procs.truncate(1);
         outline.expand_all(&now);
         outline.sync(&now, None);
-        let later = agents(&[10, 20]);
+        let later = agents(&[10, 20, 30]);
         outline.sync(&later, None);
-        assert_eq!(rows(&outline, &later), ["10", "11", "20", "21"]);
-    }
-
-    #[test]
-    fn sessions_started_after_expand_all_open() {
-        let mut outline = Outline::default();
-        outline.expand_all(&agents(&[10]));
-        let now = agents(&[10, 20]);
-        outline.sync(&now, None);
-        assert_eq!(rows(&outline, &now), ["10", "11", "20", "21"]);
+        assert_eq!(rows(&outline, &later), ["10", "11", "20", "21", "30", "31"]);
     }
 
     #[test]
     fn sessions_start_collapsed_after_any_collapse() {
         let now = agents(&[10, 20]);
-        let mut outline = Outline::default();
-        outline.expand_all(&agents(&[10]));
-        outline.collapse_all();
-        outline.sync(&now, None);
-        assert_eq!(rows(&outline, &now), ["10", "20"]);
-
-        let mut outline = Outline::default();
-        outline.expand_all(&agents(&[10]));
-        outline.fold(&agents(&[10]), &pid(10), Fold::Collapse);
-        outline.sync(&now, None);
-        assert_eq!(rows(&outline, &now), ["10", "20"]);
-
-        let mut outline = Outline::default();
-        outline.expand_all(&agents(&[10]));
-        outline.fold(&agents(&[10]), &pid(10), Fold::Toggle);
-        outline.sync(&now, None);
-        assert_eq!(rows(&outline, &now), ["10", "20"]);
+        for fold in [None, Some(Fold::Collapse), Some(Fold::Toggle)] {
+            let mut outline = Outline::default();
+            outline.expand_all(&agents(&[10]));
+            match fold {
+                None => outline.collapse_all(),
+                Some(fold) => _ = outline.fold(&agents(&[10]), &pid(10), fold),
+            }
+            outline.sync(&now, None);
+            assert_eq!(rows(&outline, &now), ["10", "20"]);
+        }
     }
 
     #[test]
@@ -285,24 +269,18 @@ mod tests {
     }
 
     #[test]
-    fn toggle_flips_one_tree() {
+    fn folds_on_a_root_flip_one_tree_and_keep_the_cursor() {
         let mut outline = Outline::default();
         let now = agents(&[10, 20]);
         assert_eq!(outline.fold(&now, &pid(10), Fold::Toggle), None);
         assert_eq!(rows(&outline, &now), ["10", "11", "20"]);
         assert_eq!(outline.fold(&now, &pid(10), Fold::Toggle), None);
         assert_eq!(rows(&outline, &now), ["10", "20"]);
-    }
-
-    #[test]
-    fn expand_and_collapse_on_a_root_keep_the_cursor() {
-        let mut outline = Outline::default();
-        let now = agents(&[10]);
         assert_eq!(outline.fold(&now, &pid(10), Fold::Expand), None);
         assert_eq!(outline.fold(&now, &pid(10), Fold::Expand), None);
-        assert_eq!(rows(&outline, &now), ["10", "11"]);
+        assert_eq!(rows(&outline, &now), ["10", "11", "20"]);
         assert_eq!(outline.fold(&now, &pid(10), Fold::Collapse), None);
-        assert_eq!(rows(&outline, &now), ["10"]);
+        assert_eq!(rows(&outline, &now), ["10", "20"]);
     }
 
     #[test]
