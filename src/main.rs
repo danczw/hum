@@ -16,7 +16,7 @@ use std::process::ExitCode;
 use std::time::{Duration, Instant, SystemTime};
 
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEventKind};
-use ratatui::{DefaultTerminal, Frame};
+use ratatui::DefaultTerminal;
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
 use agents::Sessions;
@@ -150,7 +150,7 @@ fn run(mut terminal: DefaultTerminal, app: &mut App, theme: &Theme) -> io::Resul
             }
         }
 
-        terminal.draw(|frame| render(frame, &snapshot, &mut nav, theme))?;
+        terminal.draw(|frame| ui::render(frame, &snapshot, &mut nav, theme))?;
 
         let timeout = period.saturating_sub(last_tick.elapsed());
         if event::poll(timeout)?
@@ -162,16 +162,6 @@ fn run(mut terminal: DefaultTerminal, app: &mut App, theme: &Theme) -> io::Resul
             return Ok(());
         }
     }
-}
-
-/// Finds the cursors' rows, lays out the frame, fits the cursors to it,
-/// then paints.
-fn render(frame: &mut Frame, snapshot: &Snapshot, nav: &mut Nav, theme: &Theme) {
-    let lists = nav.lists(snapshot);
-    nav.sync(&lists);
-    let plan = ui::plan(frame.area(), snapshot, &lists, nav);
-    let windows = nav.frame(&plan.lines());
-    ui::draw(frame, snapshot, &lists, nav, theme, plan, &windows);
 }
 
 fn intent(code: KeyCode) -> Option<Intent> {
