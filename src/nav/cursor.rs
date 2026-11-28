@@ -175,9 +175,7 @@ impl Focus {
     /// Hides the cursor and scrolls back to the top. False when the cursor
     /// was not showing.
     pub fn clear(&mut self) -> bool {
-        let was = self.active;
-        *self = Self::default();
-        was
+        std::mem::take(self).active
     }
 
     fn move_by(&mut self, by: isize) {
