@@ -236,10 +236,7 @@ impl Nav {
 
     /// Expands or collapses the tree under the agents cursor.
     fn fold(&mut self, agents: &[Agent], fold: Fold) {
-        if !self.focus.shows(AGENTS) {
-            return;
-        }
-        let Some(at) = self.focus.selected(AGENTS) else {
+        let (true, Some(at)) = (self.focus.shows(AGENTS), self.focus.selected(AGENTS)) else {
             return;
         };
         if let Some(to) = self.outline.fold(agents, at, fold) {
