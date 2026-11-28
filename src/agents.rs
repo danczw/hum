@@ -443,6 +443,14 @@ pub fn canonical_home(raw: Option<OsString>) -> Option<PathBuf> {
     Some(raw.canonicalize().unwrap_or(raw))
 }
 
+/// An agent's config dir: `var` when set and not empty, else `dot` under
+/// `home`, e.g. `$CLAUDE_CONFIG_DIR` or `~/.claude`.
+pub fn env_dir(var: Option<OsString>, home: Option<&Path>, dot: &str) -> Option<PathBuf> {
+    var.filter(|d| !d.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| Some(home?.join(dot)))
+}
+
 /// Names a session's project after its working directory: `~` for the home
 /// directory, `?` when the cwd is unreadable. A deleted cwd keeps the
 /// kernel's ` (deleted)` suffix, e.g. `old (deleted)`.
@@ -788,7 +796,7 @@ impl TreeCpu {
 pub struct Sessions<H = ProcHost> {
     host: H,
     home: Option<PathBuf>,
-    /// See [`claude::config`].
+    /// See [`env_dir`].
     claude: Option<PathBuf>,
     copilot: Option<Copilot>,
     /// Names added with `--agent`, see [`scan`].
@@ -1852,5 +1860,18 @@ mod tests {
             Some(PathBuf::from("/nonexistent/hum/home"))
         );
         assert_eq!(canonical_home(None), None);
+    }
+
+    #[test]
+    fn empty_env_dir_falls_back_to_home() {
+        let home = Some(Path::new("/home/u"));
+        assert_eq!(
+            env_dir(Some(OsString::new()), home, ".claude"),
+            Some(PathBuf::from("/home/u/.claude"))
+        );
+        assert_eq!(
+            env_dir(Some("/c".into()), home, ".claude"),
+            Some(PathBuf::from("/c"))
+        );
     }
 }

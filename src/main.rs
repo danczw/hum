@@ -41,8 +41,9 @@ struct App {
 impl App {
     fn new(tick: Duration, agents: Vec<&'static str>) -> io::Result<Self> {
         let home = agents::canonical_home(std::env::var_os("HOME"));
-        let claude = claude::config(std::env::var_os("CLAUDE_CONFIG_DIR"), home.as_deref());
-        let copilot = copilot::home(std::env::var_os("COPILOT_HOME"), home.as_deref());
+        let dir = |var: &str, dot| agents::env_dir(std::env::var_os(var), home.as_deref(), dot);
+        let claude = dir("CLAUDE_CONFIG_DIR", ".claude");
+        let copilot = dir("COPILOT_HOME", ".copilot");
         Ok(Self {
             sys: System::new().map_err(io::Error::other)?,
             sessions: Sessions::new(home, claude, copilot, agents, tick, ProcHost),
