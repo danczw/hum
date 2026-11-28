@@ -190,10 +190,6 @@ impl Agent {
         self.procs.len() - 1 + self.subagents.len()
     }
 
-    pub fn has_children(&self) -> bool {
-        self.children() > 0
-    }
-
     pub fn label(&self) -> Label {
         Label {
             kind: self.kind,
