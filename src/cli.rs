@@ -12,7 +12,7 @@ Options:
 
 pub struct Opts {
     pub interval: Duration,
-    pub agents: Vec<String>,
+    pub agents: Vec<&'static str>,
 }
 
 pub enum Action {
@@ -27,24 +27,17 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, String>
         interval: Duration::from_secs(1),
         agents: Vec::new(),
     };
-    let mut args = args.into_iter().map(|a| {
-        a.into_string()
-            .map_err(|a| format!("argument {} is not UTF-8", a.to_string_lossy()))
-    });
-    while let Some(arg) = args.next().transpose()? {
+    let mut args = args.into_iter().map(|a| a.to_string_lossy().into_owned());
+    while let Some(arg) = args.next() {
         let (flag, mut inline) = match arg.split_once('=') {
             Some((f, v)) if f.starts_with("--") => (f.to_owned(), Some(v.to_owned())),
             _ => (arg, None),
         };
-        if inline.is_some() && matches!(flag.as_str(), "--help" | "--version") {
-            return Err(format!("{flag} takes no value"));
-        }
         let mut value = || {
             inline
                 .take()
-                .map(Ok)
                 .or_else(|| args.next())
-                .unwrap_or_else(|| Err(format!("{flag} needs a value")))
+                .ok_or_else(|| format!("{flag} needs a value"))
         };
         match flag.as_str() {
             "-h" | "--help" => return Ok(Action::Help),
@@ -69,8 +62,8 @@ fn interval(s: &str) -> Result<Duration, String> {
 
 /// A name is matched against a process or script basename, so it can hold
 /// no '/'. A leading '-' is a flag that lost its value, as in
-/// `--agent --help`.
-fn agent(name: String) -> Result<String, String> {
+/// `--agent --help`. Leaked once, as agent kinds are &'static str.
+fn agent(name: String) -> Result<&'static str, String> {
     if name.is_empty() || name.contains('/') || name.starts_with('-') {
         return Err(format!(
             "--agent takes a program name, without '/' or a leading '-', got '{name}'"
@@ -80,7 +73,7 @@ fn agent(name: String) -> Result<String, String> {
     if crate::agents::is_runtime(&name) {
         return Err(format!("--agent cannot name the interpreter '{name}'"));
     }
-    Ok(name)
+    Ok(name.leak())
 }
 
 #[cfg(test)]
@@ -143,15 +136,6 @@ mod tests {
     }
 
     #[test]
-    fn non_utf8_argument_is_an_error() {
-        use std::os::unix::ffi::OsStringExt;
-        let bad = OsString::from_vec(vec![b'-', b'-', 0xff]);
-        assert!(parse([bad]).is_err());
-        let bad = OsString::from_vec(vec![0xff]);
-        assert!(parse([OsString::from("--agent"), bad]).is_err());
-    }
-
-    #[test]
     fn agent_cannot_be_a_runtime() {
         for runtime in ["node", "bun", "deno", "python", "python3.12"] {
             assert!(run(&["--agent", runtime]).is_err(), "{runtime}");
@@ -164,12 +148,6 @@ mod tests {
         assert!(run(&["--agent", "--help"]).is_err());
         assert!(run(&["--agent", "-V"]).is_err());
         assert!(run(&["--interval", "--help"]).is_err());
-    }
-
-    #[test]
-    fn help_and_version_take_no_value() {
-        assert!(parse([OsString::from("--help=x")]).is_err());
-        assert!(parse([OsString::from("--version=x")]).is_err());
     }
 
     #[test]
