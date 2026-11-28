@@ -1,4 +1,3 @@
-use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -59,14 +58,6 @@ impl SessionFile {
             },
         }
     }
-}
-
-/// Where [`read_session`] looks, from `$CLAUDE_CONFIG_DIR` and `$HOME`.
-pub fn config(config_dir: Option<OsString>, home: Option<&Path>) -> Option<PathBuf> {
-    config_dir
-        .filter(|d| !d.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| Some(home?.join(".claude")))
 }
 
 /// A running session's file under `$CLAUDE_CONFIG_DIR` or `~/.claude`.
@@ -357,16 +348,6 @@ mod tests {
         let host = MemHost::default();
         assert!(same(r#"{"cwd":"/x"}"#, &host));
         assert!(host.reads.borrow().is_empty());
-    }
-
-    #[test]
-    fn empty_config_dir_falls_back_to_home() {
-        let home = Some(Path::new("/home/u"));
-        assert_eq!(
-            config(Some(OsString::new()), home),
-            Some(PathBuf::from("/home/u/.claude"))
-        );
-        assert_eq!(config(Some("/c".into()), home), Some(PathBuf::from("/c")));
     }
 
     #[test]

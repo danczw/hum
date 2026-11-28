@@ -3,21 +3,12 @@
 //! Its format is undocumented, so unknown lines are skipped.
 
 use std::collections::HashMap;
-use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use crate::agents::{Agent, ProcKey, SUBAGENT_QUIET, Subagent};
 use crate::host::Host;
 use crate::json::{top_level_raw, top_level_str};
-
-/// `$COPILOT_HOME`, else `~/.copilot`.
-pub fn home(copilot_home: Option<OsString>, home: Option<&Path>) -> Option<PathBuf> {
-    copilot_home
-        .filter(|d| !d.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| Some(home?.join(".copilot")))
-}
 
 /// The session logs of running copilot agents, kept across ticks so each
 /// tick reads only the lines appended since.
@@ -357,14 +348,5 @@ mod tests {
         assert_eq!(at_("2026-11-25T12:05:34.734Z"), Some(at(1_795_608_334)));
         assert_eq!(at_("2024-02-29T00:00:00Z"), Some(at(1_709_164_800)));
         assert_eq!(at_("soon"), None);
-    }
-
-    #[test]
-    fn empty_copilot_home_falls_back_to_home() {
-        let home = Some(Path::new("/home/u"));
-        assert_eq!(
-            super::home(Some(OsString::new()), home),
-            Some(PathBuf::from("/home/u/.copilot"))
-        );
     }
 }
