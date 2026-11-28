@@ -1833,16 +1833,20 @@ mod tests {
     }
 
     #[test]
-    fn project_is_cwd_basename() {
-        assert_eq!(project(Some(Path::new("/home/u/code/hum")), home()), "hum");
-        assert_eq!(project(Some(Path::new("/")), home()), "/");
-    }
-
-    #[test]
-    fn project_at_home_is_tilde() {
-        assert_eq!(project(Some(Path::new("/home/u")), home()), "~");
-        assert_eq!(project(Some(Path::new("/home/u/")), home()), "~");
-        assert_eq!(project(Some(Path::new("/home/u")), None), "u");
+    fn project_is_cwd_basename_or_tilde() {
+        let project = |cwd: &str, home| project(Some(Path::new(cwd)), home);
+        assert_eq!(project("/home/u/code/hum", home()), "hum");
+        assert_eq!(project("/", home()), "/");
+        assert_eq!(project("/home/u", home()), "~");
+        assert_eq!(project("/home/u/", home()), "~");
+        assert_eq!(project("/home/u", None), "u");
+        // a deleted cwd keeps its suffix
+        assert_eq!(
+            project("/home/u/code/old (deleted)", home()),
+            "old (deleted)"
+        );
+        assert_eq!(project("/home/u (deleted)", home()), "u (deleted)");
+        assert_eq!(super::project(None, home()), "?");
     }
 
     #[test]
@@ -1867,18 +1871,5 @@ mod tests {
             Some(PathBuf::from("/nonexistent/hum/home"))
         );
         assert_eq!(canonical_home(None), None);
-    }
-
-    #[test]
-    fn unreadable_cwd_is_question_mark() {
-        assert_eq!(project(None, home()), "?");
-    }
-
-    #[test]
-    fn deleted_cwd_keeps_suffix() {
-        let cwd = Path::new("/home/u/code/old (deleted)");
-        assert_eq!(project(Some(cwd), home()), "old (deleted)");
-        let cwd = Path::new("/home/u (deleted)");
-        assert_eq!(project(Some(cwd), home()), "u (deleted)");
     }
 }
