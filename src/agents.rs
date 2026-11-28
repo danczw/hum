@@ -306,8 +306,9 @@ fn name_sessions(
                         let Some(Name::Derived(name)) = name else {
                             return None;
                         };
-                        let prefix = format!("{}-", agent.project);
-                        Some(name.strip_prefix(&prefix).unwrap_or(name).to_string())
+                        let rest = name.strip_prefix(agent.project.as_str());
+                        let rest = rest.and_then(|r| r.strip_prefix('-'));
+                        Some(rest.unwrap_or(name).to_string())
                     })
                     .filter(|n| !n.is_empty())
             })
