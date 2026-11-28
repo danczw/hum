@@ -42,7 +42,7 @@ hum [--interval <secs>] [--agent <name>]...
 
 Invalid input prints a one-line error and exits with code 2.
 
-Keys: `j`/`k` or arrows move a cursor, `Tab` switches section, `Enter` expands or collapses an agent tree, `e`/`c` expand or collapse all, `1` shows a bar per CPU core, `a` shows all ports, `Esc` hides the cursor, `q` quits, `?` lists all keys.
+Keys: `j`/`k` or arrows move a cursor, `Tab` switches section, `Enter` expands or collapses an agent tree, `e`/`c` expand or collapse all, `1` shows a bar per CPU core, `a` shows all ports, `<`/`>` narrow or widen the agents box, `Esc` hides the cursor, `q` quits, `?` lists all keys.
 
 ## License
 

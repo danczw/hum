@@ -51,6 +51,9 @@ pub enum Intent {
     CollapseAll,
     Cores,
     AllPorts,
+    /// Narrow or widen the agents box beside the side column.
+    Narrow,
+    Widen,
 }
 
 #[derive(Debug, PartialEq)]
@@ -69,6 +72,9 @@ pub struct Lines {
     pub sections: [Option<usize>; SECTIONS],
     /// Help lines that do not fit, the furthest the help scrolls.
     pub help_overflow: usize,
+    /// The side column's tenths the keys step through, both ends included;
+    /// None when the sections stack.
+    pub sides: Option<(u16, u16)>,
 }
 
 /// Each section's rows in one frame, built once for layout, cursors and
@@ -90,6 +96,10 @@ pub struct Nav {
     help_overflow: usize,
     cores: bool,
     all_ports: bool,
+    /// Tenths of the pane the side column gains over its default 4.
+    split: i8,
+    /// [`Lines::sides`] of the last frame.
+    sides: Option<(u16, u16)>,
 }
 
 impl Nav {
@@ -130,6 +140,8 @@ impl Nav {
             }
             Cores => self.cores = !self.cores,
             AllPorts => self.all_ports = !self.all_ports,
+            Narrow => self.resplit(1),
+            Widen => self.resplit(-1),
         }
         Outcome::Continue
     }
@@ -190,6 +202,8 @@ impl Nav {
         }
         self.focus.settle();
         self.help_overflow = lines.help_overflow;
+        self.sides = lines.sides;
+        self.resplit(0);
         if let Some(scroll) = &mut self.help {
             *scroll = (*scroll).min(self.help_overflow);
         }
@@ -208,6 +222,18 @@ impl Nav {
     /// Per-core bars under the gauge line.
     pub fn cores(&self) -> bool {
         self.cores
+    }
+
+    /// The side column's share of a wide pane in tenths.
+    pub fn side(&self) -> u16 {
+        (4 + self.split) as u16
+    }
+
+    /// Moves the split `step` tenths, kept to the last frame's sides.
+    fn resplit(&mut self, step: i8) {
+        if let Some((lo, hi)) = self.sides {
+            self.split = (self.split + step).clamp(lo as i8 - 4, hi as i8 - 4);
+        }
     }
 
     /// Expands or collapses the tree under the agents cursor.
@@ -315,6 +341,7 @@ mod tests {
         Lines {
             sections: [Some(5), Some(5), ports.then_some(5)],
             help_overflow: 0,
+            sides: None,
         }
     }
 
