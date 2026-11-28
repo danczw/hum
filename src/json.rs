@@ -11,15 +11,6 @@ pub fn top_level_str(json: &str, key: &str) -> Option<String> {
     }
 }
 
-/// The raw text of a non-string top-level value, e.g. a nested object to
-/// read with [`top_level_str`] in turn.
-pub fn top_level_raw(json: &str, key: &str) -> Option<String> {
-    match top_level(json, key)? {
-        Field::Raw(v) => Some(v),
-        Field::Str(_) => None,
-    }
-}
-
 /// A top-level JSON value: a string unescaped, anything else as raw text.
 pub enum Field {
     Str(String),
@@ -127,10 +118,12 @@ mod tests {
             top_level_str(json, "cwd").as_deref(),
             Some("/home/u/code/hum")
         );
-        let meta = top_level_raw(json, "meta").unwrap();
+        let Some(Field::Raw(meta)) = top_level(json, "meta") else {
+            panic!()
+        };
         assert_eq!(top_level_str(&meta, "cwd").as_deref(), Some("/x"));
-        let raw = top_level_raw(r#"{"data":{"a":"q\"}"}}"#, "data");
-        assert_eq!(raw.as_deref(), Some(r#"{"a":"q\"}"}"#));
+        let raw = top_level(r#"{"data":{"a":"q\"}"}}"#, "data");
+        assert!(matches!(raw, Some(Field::Raw(v)) if v == r#"{"a":"q\"}"}"#));
         let only_former =
             r#"{"cwd":"/home/u/code/hum","formerNames":[{"name":"old","nameSource":"user"}]}"#;
         assert_eq!(top_level_str(only_former, "name"), None);
