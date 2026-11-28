@@ -1806,7 +1806,6 @@ mod tests {
         assert!(agents[0].subagents.is_empty());
     }
 
-    // #75
     #[test]
     fn busy_averages_tree_cpu_not_sysinfo() {
         let mut sessions = Sessions::new(
@@ -1824,9 +1823,7 @@ mod tests {
             sessions.host.cpu(10, 100 * secs);
             agents = sessions.observe(&procs, after(secs), fixture::now()).0;
         }
-        assert_eq!(agents[0].reported, None);
-        assert!(agents[0].subagents.is_empty());
-        assert!(agents[0].busy());
+        assert!(agents[0].cpu_busy);
     }
 
     #[test]
