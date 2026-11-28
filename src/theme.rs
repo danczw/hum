@@ -1,10 +1,5 @@
 use ratatui::style::{Color, Modifier, Style};
 
-/// Bars from this share of use up take `load_mid`.
-pub const LOAD_MID: f64 = 0.60;
-/// Bars from this share of use up take `load_high`.
-pub const LOAD_HIGH: f64 = 0.85;
-
 /// The styles widgets draw with, one per role. Widget code names roles,
 /// never colors.
 #[derive(Clone, Copy)]
@@ -15,7 +10,6 @@ pub struct Theme {
     pub accent: Style,
     /// Orphan rows and a non-zero orphan count.
     pub warn: Style,
-    pub load_low: Style,
     pub load_mid: Style,
     pub load_high: Style,
     /// The row under the cursor.
@@ -62,13 +56,12 @@ impl Theme {
         )
     }
 
-    /// `warn` doubles as `load_mid`; `load_low` keeps the default fg.
+    /// `warn` doubles as `load_mid`; low load keeps the default fg.
     fn colors(dim: Color, accent: Color, warn: Color, high: Color, selected: Style) -> Self {
         Self {
             dim: Style::new().fg(dim),
             accent: Style::new().fg(accent),
             warn: Style::new().fg(warn),
-            load_low: Style::new(),
             load_mid: Style::new().fg(warn),
             load_high: Style::new().fg(high),
             selected,
@@ -81,7 +74,6 @@ impl Theme {
             dim: Style::new().add_modifier(Modifier::DIM),
             accent: bold,
             warn: bold,
-            load_low: Style::new(),
             load_mid: Style::new(),
             load_high: bold,
             selected: Style::new().add_modifier(Modifier::REVERSED),
@@ -90,12 +82,12 @@ impl Theme {
 
     /// The bar style for a share of use from 0.0 to 1.0.
     pub fn load(&self, ratio: f64) -> Style {
-        if ratio >= LOAD_HIGH {
+        if ratio >= 0.85 {
             self.load_high
-        } else if ratio >= LOAD_MID {
+        } else if ratio >= 0.60 {
             self.load_mid
         } else {
-            self.load_low
+            Style::new()
         }
     }
 }
@@ -107,8 +99,8 @@ mod tests {
     #[test]
     fn load_steps_at_the_thresholds() {
         let theme = Theme::ayu_mirage();
-        assert_eq!(theme.load(0.0), theme.load_low);
-        assert_eq!(theme.load(0.59), theme.load_low);
+        assert_eq!(theme.load(0.0), Style::new());
+        assert_eq!(theme.load(0.59), Style::new());
         assert_eq!(theme.load(0.60), theme.load_mid);
         assert_eq!(theme.load(0.84), theme.load_mid);
         assert_eq!(theme.load(0.85), theme.load_high);
@@ -122,7 +114,6 @@ mod tests {
             theme.dim,
             theme.accent,
             theme.warn,
-            theme.load_low,
             theme.load_mid,
             theme.load_high,
             theme.selected,

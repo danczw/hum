@@ -1395,7 +1395,7 @@ mod tests {
         let theme = Theme::ayu_mirage();
         let buf = draw((74, 9), mockup(), theme);
         // cpu at 34% is low
-        assert_eq!(fg_at(&buf, "cpu ⎣⣿", 5), fg(theme.load_low));
+        assert_eq!(fg_at(&buf, "cpu ⎣⣿", 5), fg(Style::new()));
         assert_eq!(fg_at(&buf, "cpu", 0), fg(theme.dim));
         assert_eq!(fg_at(&buf, "%", 0), fg(theme.dim));
         assert_eq!(fg_at(&buf, "G⎦", 0), fg(theme.dim));
@@ -2140,7 +2140,7 @@ mod tests {
         let buf = draw_cores_view((74, 16), mockup(), eight_cores(), &mut cores_on());
         assert_eq!(fg_at(&buf, "2 ⎣⣿", 3), fg(theme.load_high));
         assert_eq!(fg_at(&buf, "5 ⎣⣿", 3), fg(theme.load_mid));
-        assert_eq!(fg_at(&buf, "7 ⎣⣿", 3), fg(theme.load_low));
+        assert_eq!(fg_at(&buf, "7 ⎣⣿", 3), fg(Style::new()));
         assert_eq!(fg_at(&buf, "2 ⎣⣿", 0), fg(theme.dim));
         assert_eq!(fg_at(&buf, "100%⎦", 0), fg(theme.dim));
     }
