@@ -3,9 +3,7 @@ use ratatui::layout::{Alignment, Constraint, Flex, Layout, Rect};
 use ratatui::style::Style;
 use ratatui::symbols::border;
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{
-    Block, BorderType, Borders, Cell, Clear, Padding, Paragraph, Row, Table, TableState,
-};
+use ratatui::widgets::{Block, Borders, Cell, Clear, Padding, Paragraph, Row, Table, TableState};
 
 use crate::agents::{Agent, Orphan};
 use crate::label::cut;
@@ -870,9 +868,7 @@ fn draw_footer(frame: &mut Frame, section: Section, area: Rect, theme: &Theme) {
         ));
     }
     spans.push(Span::styled(" ", theme.dim));
-    let block = Block::new()
-        .borders(Borders::LEFT | Borders::RIGHT | Borders::BOTTOM)
-        .border_type(BorderType::Rounded)
+    let block = block(Borders::LEFT | Borders::RIGHT | Borders::BOTTOM, false)
         .border_style(theme.dim)
         .title_bottom(Line::from(spans));
     frame.render_widget(block, area);
@@ -965,8 +961,7 @@ impl HelpBox {
 
 /// The help scrolled down `scroll` lines, as [`Nav::frame`] clamps it.
 fn draw_help(frame: &mut Frame, help: HelpBox, scroll: usize) {
-    let mut block = Block::bordered()
-        .border_type(BorderType::Rounded)
+    let mut block = block(Borders::ALL, false)
         .title(if scroll > 0 { " help ↑ " } else { " help " })
         .padding(Padding::horizontal(1));
     if scroll + help.shown < help.lines.len() {
