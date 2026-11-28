@@ -253,8 +253,9 @@ fn plan(area: Rect, snapshot: &Snapshot, lists: &Lists, nav: &Nav) -> Plan {
     }
 }
 
-/// Finds the cursors' rows, lays out the frame, fits the cursors to it,
-/// then paints.
+/// Draws one frame. `sync` runs before `plan` so the focused section gets
+/// a line for its cursor, and `frame` before `draw` so each cursor is
+/// scrolled into its window.
 pub fn render(frame: &mut Frame, snapshot: &Snapshot, nav: &mut Nav, theme: &Theme) {
     let lists = nav.lists(snapshot);
     nav.sync(&lists);
