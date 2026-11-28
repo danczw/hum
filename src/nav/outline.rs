@@ -120,8 +120,7 @@ impl Outline {
     /// children.
     pub fn expand_all(&mut self, agents: &[Agent]) {
         self.all = true;
-        self.open
-            .extend(agents.iter().filter(|a| a.has_children()).map(Agent::key));
+        self.sync(agents, None);
     }
 
     pub fn collapse_all(&mut self) {
