@@ -457,18 +457,19 @@ fn agents_section(entries: &[Entry], width: u16, theme: &Theme) -> Section {
                 // `▸ ● claude (14)` collapsed, `▾ ● claude` open; a long kind
                 // is cut before the count
                 let (marker, count) = match agent.children() {
-                    0 => (' ', String::new()),
-                    _ if open => ('▾', String::new()),
-                    n => ('▸', format!(" ({n})")),
+                    0 => ("  ", String::new()),
+                    _ if open => ("▾ ", String::new()),
+                    n => ("▸ ", format!(" ({n})")),
                 };
-                let (status, status_style) = match agent.busy() {
-                    true => ('●', theme.accent),
-                    false => ('○', theme.dim),
+                let (status, status_style) = if agent.busy() {
+                    ("●", theme.accent)
+                } else {
+                    ("○", theme.dim)
                 };
                 let kind = cut(agent.kind, process_max.saturating_sub(4 + count.len()));
                 let name = Line::from(vec![
-                    Span::raw(format!("{marker} ")),
-                    Span::styled(status.to_string(), status_style),
+                    Span::raw(marker),
+                    Span::styled(status, status_style),
                     Span::raw(format!(" {kind}{count}")),
                 ]);
                 Row::new(columns(
