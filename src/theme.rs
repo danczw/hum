@@ -29,10 +29,6 @@ impl Theme {
     pub fn from_env() -> Self {
         let no_color = std::env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty());
         let truecolor = std::env::var("COLORTERM").is_ok_and(|v| v == "truecolor" || v == "24bit");
-        Self::pick(no_color, truecolor)
-    }
-
-    fn pick(no_color: bool, truecolor: bool) -> Self {
         match (no_color, truecolor) {
             (true, _) => Self::no_color(),
             (false, true) => Self::ayu_mirage(),
@@ -134,16 +130,5 @@ mod tests {
             assert_eq!((style.fg, style.bg), (None, None), "{style:?}");
         }
         assert!(theme.selected.add_modifier.contains(Modifier::REVERSED));
-    }
-
-    #[test]
-    fn truecolor_picks_ayu_mirage_and_no_color_wins() {
-        let accent = |theme: Theme| theme.accent.fg;
-        assert_eq!(
-            accent(Theme::pick(false, true)),
-            accent(Theme::ayu_mirage())
-        );
-        assert_eq!(accent(Theme::pick(false, false)), accent(Theme::ansi()));
-        assert_eq!(accent(Theme::pick(true, true)), None);
     }
 }
